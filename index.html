@@ -1,0 +1,2463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="AI-powered posture monitoring that helps prevent neck pain, back pain, and poor desk habits.">
+<meta name="theme-color" content="#0a0f1a">
+<title>PostureAI — Sit Smarter. Work Healthier.</title>
+<link rel="manifest" href="data:application/json,%7B%22name%22%3A%22PostureAI%22%2C%22short_name%22%3A%22PostureAI%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230a0f1a%22%2C%22theme_color%22%3A%22%230a0f1a%22%7D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+/* ===================== RESET & BASE ===================== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0f1a;--bg2:#111827;--bg3:#1a2235;--bg4:#1e2d45;--bg5:#243352;
+  --accent:#4f9cf9;--accent-dim:rgba(79,156,249,0.12);
+  --purple:#7c3aed;--purple-dim:rgba(124,58,237,0.12);
+  --green:#22c55e;--green-dim:rgba(34,197,94,0.12);
+  --amber:#f59e0b;--amber-dim:rgba(245,158,11,0.12);
+  --red:#ef4444;--red-dim:rgba(239,68,68,0.12);
+  --teal:#14b8a6;--pink:#ec4899;
+  --text:#f0f4ff;--text2:#94a3b8;--text3:#64748b;--text4:#475569;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--border3:rgba(255,255,255,0.2);
+  --card:rgba(255,255,255,0.035);--card2:rgba(255,255,255,0.065);--card3:rgba(255,255,255,0.1);
+  --r:12px;--r2:8px;--r3:6px;
+  --shadow:0 4px 24px rgba(0,0,0,0.4);
+  --trans:.15s ease;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,-apple-system,sans-serif;min-height:100vh;overflow-x:hidden;line-height:1.5}
+a{color:var(--accent);text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ===================== UTILITY ===================== */
+.hidden{display:none!important}
+.flex{display:flex}
+.flex-col{flex-direction:column}
+.items-center{align-items:center}
+.justify-between{justify-content:space-between}
+.gap-8{gap:8px}
+.gap-12{gap:12px}
+.gap-16{gap:16px}
+.w-full{width:100%}
+.text-center{text-align:center}
+.font-700{font-weight:700}
+.color-accent{color:var(--accent)}
+.color-green{color:var(--green)}
+.color-amber{color:var(--amber)}
+.color-red{color:var(--red)}
+.color-text2{color:var(--text2)}
+.mt-8{margin-top:8px}
+.mt-12{margin-top:12px}
+.mt-16{margin-top:16px}
+.mt-20{margin-top:20px}
+.fade-in{animation:fadeIn .3s ease forwards}
+.slide-up{animation:slideUp .3s ease forwards}
+
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes ripple{0%{transform:scale(0);opacity:1}100%{transform:scale(2.5);opacity:0}}
+
+/* ===================== LAYOUT ===================== */
+.app-shell{display:flex;flex-direction:column;min-height:100vh}
+
+/* ===================== TOPNAV ===================== */
+.topnav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;height:54px;
+  background:rgba(10,15,26,0.96);
+  border-bottom:0.5px solid var(--border);
+  position:sticky;top:0;z-index:200;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.nav-logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;letter-spacing:-.02em;color:var(--text)}
+.logo-icon{width:28px;height:28px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-icon svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.nav-center{display:flex;gap:2px}
+.nav-btn{padding:6px 13px;border-radius:6px;font-size:13px;font-weight:500;border:none;background:transparent;color:var(--text2);transition:var(--trans);cursor:pointer}
+.nav-btn:hover{color:var(--text);background:var(--card2)}
+.nav-btn.active{color:var(--accent);background:var(--accent-dim);font-weight:600}
+.nav-right{display:flex;align-items:center;gap:8px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);transition:background var(--trans)}
+.live-dot.pulsing{background:var(--green);animation:pulse 1.2s infinite}
+.live-label{font-size:12px;color:var(--text3);font-weight:500}
+#nav-score-badge{font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--card2);color:var(--text2);border:0.5px solid var(--border2);transition:all var(--trans)}
+.hamburger{display:none;flex-direction:column;gap:4px;padding:6px;border:none;background:none;cursor:pointer}
+.hamburger span{display:block;width:18px;height:1.5px;background:var(--text2);border-radius:1px;transition:var(--trans)}
+
+/* ===================== PAGES ===================== */
+.page{display:none;flex:1;flex-direction:column;animation:fadeIn .2s ease}
+.page.active{display:flex}
+
+/* ===================== BUTTONS ===================== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:var(--r2);font-size:13px;font-weight:600;border:0.5px solid var(--border2);background:var(--card2);color:var(--text);transition:all var(--trans);cursor:pointer;white-space:nowrap;line-height:1}
+.btn:hover{background:var(--card3);border-color:var(--border3)}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);color:#fff;border-color:transparent}
+.btn-primary:hover{background:#3d8be8;border-color:transparent}
+.btn-green{background:var(--green);color:#fff;border-color:transparent}
+.btn-green:hover{background:#16a34a;border-color:transparent}
+.btn-red{background:var(--red-dim);color:var(--red);border-color:rgba(239,68,68,0.3)}
+.btn-red:hover{background:rgba(239,68,68,0.2)}
+.btn-lg{padding:12px 28px;font-size:15px;border-radius:10px}
+.btn-sm{padding:5px 11px;font-size:12px;border-radius:6px}
+.btn-icon{padding:7px;width:32px;height:32px;border-radius:var(--r2)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+/* ===================== CARDS & PANELS ===================== */
+.card{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);padding:16px}
+.card2{background:var(--card2);border:0.5px solid var(--border2);border-radius:var(--r);padding:16px}
+.panel-label{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.02em}
+.badge-green{background:var(--green-dim);color:var(--green);border:0.5px solid rgba(34,197,94,0.25)}
+.badge-amber{background:var(--amber-dim);color:var(--amber);border:0.5px solid rgba(245,158,11,0.25)}
+.badge-red{background:var(--red-dim);color:var(--red);border:0.5px solid rgba(239,68,68,0.25)}
+.badge-blue{background:var(--accent-dim);color:var(--accent);border:0.5px solid rgba(79,156,249,0.25)}
+.badge-purple{background:var(--purple-dim);color:#a78bfa;border:0.5px solid rgba(124,58,237,0.25)}
+.badge-gray{background:var(--card2);color:var(--text3);border:0.5px solid var(--border2)}
+.divider{height:0.5px;background:var(--border);margin:12px 0}
+
+/* ===================== LANDING ===================== */
+#page-landing{overflow-y:auto}
+.hero{padding:96px 40px 72px;text-align:center;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 70% 55% at 50% -5%,rgba(79,156,249,0.14) 0%,transparent 68%);pointer-events:none}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:7px;padding:5px 14px;border-radius:20px;background:var(--accent-dim);border:0.5px solid rgba(79,156,249,0.3);font-size:12px;font-weight:700;color:var(--accent);margin-bottom:28px;letter-spacing:.05em;text-transform:uppercase}
+.hero h1{font-size:clamp(38px,6.5vw,72px);font-weight:800;line-height:1.03;letter-spacing:-.03em;margin-bottom:22px;color:#fff}
+.hero h1 .grad{background:linear-gradient(120deg,var(--accent) 20%,#a78bfa 80%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero p{font-size:17px;color:var(--text2);max-width:500px;margin:0 auto 38px;line-height:1.7}
+.hero-cta{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:56px}
+.hero-stats{display:flex;justify-content:center;gap:48px;flex-wrap:wrap}
+.stat-item{text-align:center}
+.stat-num{font-size:28px;font-weight:800;color:var(--text);line-height:1;letter-spacing:-.02em}
+.stat-lbl{font-size:12px;color:var(--text3);margin-top:3px}
+.section{padding:72px 40px;max-width:1080px;margin:0 auto;width:100%}
+.section-label{font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+.section-title{font-size:clamp(24px,3.5vw,36px);font-weight:800;letter-spacing:-.025em;margin-bottom:10px}
+.section-sub{font-size:15px;color:var(--text2);max-width:520px;line-height:1.65;margin-bottom:40px}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.feature-card{padding:22px;background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);transition:border-color var(--trans),background var(--trans)}
+.feature-card:hover{border-color:var(--border2);background:var(--card2)}
+.feat-icon{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:14px}
+.feature-card h3{font-size:14px;font-weight:700;margin-bottom:7px}
+.feature-card p{font-size:13px;color:var(--text2);line-height:1.65}
+.testimonials{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.testimonial{padding:20px;background:var(--card);border:0.5px solid var(--border);border-radius:var(--r)}
+.t-quote{font-size:13.5px;color:var(--text2);line-height:1.7;margin-bottom:16px;font-style:italic}
+.t-author{display:flex;align-items:center;gap:10px}
+.t-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.t-name{font-size:13px;font-weight:600}
+.t-role{font-size:11px;color:var(--text3)}
+.cta-section{padding:72px 40px;text-align:center;border-top:0.5px solid var(--border)}
+.landing-footer{padding:24px 40px;border-top:0.5px solid var(--border);text-align:center;font-size:12px;color:var(--text3)}
+
+/* ===================== MONITOR ===================== */
+#page-monitor .monitor-wrap{display:grid;grid-template-columns:1fr 330px;gap:16px;padding:16px;flex:1;min-height:0}
+.video-col{display:flex;flex-direction:column;gap:12px}
+.video-container{position:relative;background:#000;border-radius:var(--r);overflow:hidden;border:0.5px solid var(--border);aspect-ratio:16/9}
+#input-video{width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1)}
+#output-canvas{position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1)}
+.video-overlay-tl{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.video-overlay-tr{position:absolute;top:12px;right:12px;pointer-events:none}
+.posture-badge{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;backdrop-filter:blur(10px);border:0.5px solid;transition:all .3s}
+.pb-good{background:rgba(22,28,40,0.8);border-color:rgba(34,197,94,0.5);color:#4ade80}
+.pb-warn{background:rgba(22,28,40,0.8);border-color:rgba(245,158,11,0.5);color:#fbbf24}
+.pb-bad{background:rgba(22,28,40,0.8);border-color:rgba(239,68,68,0.5);color:#f87171}
+.pb-idle{background:rgba(22,28,40,0.8);border-color:rgba(100,116,139,0.4);color:var(--text3)}
+.score-hud{background:rgba(10,15,26,0.85);padding:10px 14px;border-radius:10px;text-align:center;backdrop-filter:blur(10px);border:0.5px solid var(--border2)}
+.hud-score{font-size:26px;font-weight:800;line-height:1;color:var(--text)}
+.hud-label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:2px}
+.conf-badge{font-size:10px;color:var(--text3);margin-top:3px}
+.camera-off-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,15,26,0.9)}
+.cam-icon{font-size:40px;opacity:.4}
+.cam-text{font-size:14px;color:var(--text2);font-weight:500}
+.cam-sub{font-size:12px;color:var(--text3)}
+.alert-banner{padding:12px 16px;border-radius:var(--r2);border:0.5px solid;display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:500;transition:all .35s}
+.ab-idle{background:var(--card);border-color:var(--border);color:var(--text2)}
+.ab-good{background:rgba(34,197,94,0.07);border-color:rgba(34,197,94,0.3);color:var(--green)}
+.ab-warn{background:rgba(245,158,11,0.07);border-color:rgba(245,158,11,0.3);color:var(--amber)}
+.ab-bad{background:rgba(239,68,68,0.07);border-color:rgba(239,68,68,0.3);color:var(--red)}
+.ab-icon{font-size:16px;flex-shrink:0}
+.metrics-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.metric-tile{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r2);padding:12px;text-align:center}
+.mt-val{font-size:19px;font-weight:800;line-height:1;color:var(--text)}
+.mt-lbl{font-size:10px;color:var(--text3);margin-top:3px;text-transform:uppercase;letter-spacing:.04em}
+.controls-row{display:flex;gap:8px;flex-wrap:wrap}
+.ctrl-btn{flex:1;min-width:110px;padding:10px 12px;border-radius:var(--r2);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:all var(--trans);border:none;display:flex;align-items:center;justify-content:center;gap:6px}
+.ctrl-start{background:var(--green);color:#fff}
+.ctrl-start:hover{background:#16a34a}
+.ctrl-stop{background:var(--red-dim);color:var(--red);border:0.5px solid rgba(239,68,68,0.35)}
+.ctrl-stop:hover{background:rgba(239,68,68,0.18)}
+.ctrl-secondary{background:var(--card2);color:var(--text);border:0.5px solid var(--border2)}
+.ctrl-secondary:hover{background:var(--card3)}
+.side-col{display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:calc(100vh - 86px)}
+
+/* Score ring */
+.score-ring-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.ring-outer{position:relative;width:120px;height:120px}
+.ring-outer svg{transform:rotate(-90deg)}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-num{font-size:28px;font-weight:800;line-height:1;color:var(--text)}
+.ring-sub{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:2px}
+.ring-label{font-size:13px;font-weight:600}
+.ring-label.good{color:var(--green)}
+.ring-label.warn{color:var(--amber)}
+.ring-label.bad{color:var(--red)}
+.ring-label.idle{color:var(--text2)}
+
+/* Body analysis */
+.analysis-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.analysis-item{padding:9px 10px;border-radius:var(--r2);background:var(--bg3);border:0.5px solid var(--border)}
+.ai-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.ai-lbl{font-size:10.5px;color:var(--text3)}
+.ai-val{font-size:11.5px;font-weight:700}
+.ai-val.good{color:var(--green)}
+.ai-val.warn{color:var(--amber)}
+.ai-val.bad{color:var(--red)}
+.ai-val.idle{color:var(--text3)}
+.mini-bar{height:2.5px;border-radius:2px;background:var(--bg4)}
+.mini-fill{height:100%;border-radius:2px;transition:width .4s ease,background .3s}
+
+/* Session stats */
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:0.5px solid var(--border)}
+.stat-row:last-child{border-bottom:none;padding-bottom:0}
+.sr-lbl{font-size:12.5px;color:var(--text2)}
+.sr-val{font-size:12.5px;font-weight:600;color:var(--text)}
+.break-reminder-card{background:rgba(245,158,11,0.07);border:0.5px solid rgba(245,158,11,0.3);border-radius:var(--r);padding:14px;text-align:center}
+.brc-emoji{font-size:28px;margin-bottom:6px}
+.brc-title{font-size:13px;font-weight:700;margin-bottom:3px;color:var(--amber)}
+.brc-sub{font-size:12px;color:var(--text2)}
+
+/* ===================== DASHBOARD ===================== */
+#page-dashboard{overflow-y:auto}
+.dash-body{padding:20px;max-width:1200px;margin:0 auto;width:100%}
+.page-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:12px;flex-wrap:wrap}
+.ph-title{font-size:19px;font-weight:800;letter-spacing:-.02em;margin-bottom:3px}
+.ph-sub{font-size:12.5px;color:var(--text2)}
+.ph-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.kpi-card{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);padding:16px;transition:border-color var(--trans)}
+.kpi-card:hover{border-color:var(--border2)}
+.kpi-icon{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:12px}
+.kpi-val{font-size:26px;font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--text)}
+.kpi-lbl{font-size:11.5px;color:var(--text3);margin-top:4px}
+.kpi-trend{font-size:11.5px;font-weight:600;margin-top:6px}
+.trend-up{color:var(--green)}
+.trend-dn{color:var(--red)}
+.trend-flat{color:var(--text3)}
+.charts-2col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.chart-card{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);padding:16px}
+.cc-title{font-size:13px;font-weight:700;margin-bottom:2px}
+.cc-sub{font-size:11.5px;color:var(--text3);margin-bottom:14px}
+.chart-legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.cl-item{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text2)}
+.cl-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.insights-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:18px}
+.insight-card{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);padding:13px;display:flex;gap:10px}
+.ins-ico{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;margin-top:1px}
+.ins-body p{font-size:12.5px;color:var(--text2);line-height:1.6}
+.ins-body p strong{color:var(--text);font-weight:600}
+
+/* ===================== EXERCISES ===================== */
+#page-exercises{overflow-y:auto}
+.exercises-body{padding:20px;max-width:1200px;margin:0 auto;width:100%}
+.filter-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:18px}
+.filter-chip{padding:6px 14px;border-radius:20px;font-size:12.5px;font-weight:600;cursor:pointer;border:0.5px solid var(--border2);background:transparent;color:var(--text2);font-family:inherit;transition:all var(--trans)}
+.filter-chip:hover{color:var(--text)}
+.filter-chip.active{background:var(--accent-dim);border-color:rgba(79,156,249,0.35);color:var(--accent)}
+.exercises-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.ex-card{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);overflow:hidden;transition:border-color var(--trans),transform var(--trans)}
+.ex-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+.ex-visual{height:110px;display:flex;align-items:center;justify-content:center;font-size:50px;position:relative;overflow:hidden}
+.ex-visual::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 60%,rgba(10,15,26,0.8));pointer-events:none}
+.ex-body{padding:14px}
+.ex-tag{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.ex-title{font-size:14px;font-weight:700;margin-bottom:6px}
+.ex-desc{font-size:12.5px;color:var(--text2);line-height:1.6}
+.ex-meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.ex-reps{font-size:11.5px;color:var(--text3);font-weight:500}
+.ex-btn{padding:5px 12px;border-radius:6px;font-size:11.5px;font-weight:700;background:var(--accent-dim);color:var(--accent);border:0.5px solid rgba(79,156,249,0.25);cursor:pointer;font-family:inherit;transition:all var(--trans)}
+.ex-btn:hover{background:rgba(79,156,249,0.2)}
+
+/* ===================== GAMIFICATION ===================== */
+#page-goals{overflow-y:auto}
+.goals-body{padding:20px;max-width:1200px;margin:0 auto;width:100%}
+.streak-banner{background:linear-gradient(135deg,rgba(245,158,11,0.12),rgba(239,68,68,0.07));border:0.5px solid rgba(245,158,11,0.3);border-radius:var(--r);padding:20px 24px;display:flex;align-items:center;gap:18px;margin-bottom:20px}
+.streak-flame{font-size:52px;line-height:1;animation:breathe 2s infinite}
+.streak-num{font-size:52px;font-weight:800;color:var(--amber);line-height:1;letter-spacing:-.03em}
+.streak-info h3{font-size:16px;font-weight:700;margin-bottom:4px}
+.streak-info p{font-size:13px;color:var(--text2)}
+.badges-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:20px}
+.badge-tile{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);padding:16px;text-align:center;transition:all var(--trans);cursor:default}
+.badge-tile.earned{border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.05)}
+.badge-tile.locked{opacity:.45}
+.badge-tile:hover{border-color:var(--border2)}
+.badge-emoji{font-size:28px;margin-bottom:8px}
+.badge-name{font-size:12px;font-weight:700;margin-bottom:3px}
+.badge-desc{font-size:10.5px;color:var(--text3);line-height:1.5}
+.badge-status{font-size:10px;font-weight:700;margin-top:5px}
+.challenges-list{display:flex;flex-direction:column;gap:9px}
+.challenge-row{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r2);padding:13px;display:flex;align-items:center;gap:12px}
+.ch-emoji{font-size:22px;flex-shrink:0}
+.ch-info{flex:1;min-width:0}
+.ch-title{font-size:13.5px;font-weight:600;margin-bottom:2px}
+.ch-desc{font-size:11.5px;color:var(--text3)}
+.ch-prog{margin-top:7px}
+.ch-track{height:4px;background:var(--bg4);border-radius:2px}
+.ch-fill{height:100%;border-radius:2px;background:var(--accent);transition:width .6s ease}
+.ch-pct{font-size:10.5px;color:var(--text3);margin-top:3px}
+.ch-pts{font-size:12px;font-weight:700;color:var(--accent);flex-shrink:0}
+
+/* ===================== AI COACH ===================== */
+#page-coach{overflow:hidden}
+.coach-layout{display:grid;grid-template-columns:1fr 290px;gap:14px;padding:16px;flex:1;min-height:0}
+.chat-wrap{display:flex;flex-direction:column;background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);overflow:hidden;min-height:0}
+.chat-hdr{padding:13px 16px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0}
+.ai-ava{width:36px;height:36px;border-radius:50%;background:var(--purple-dim);border:0.5px solid rgba(124,58,237,0.3);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.chat-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:10px 14px;border-radius:10px;font-size:13.5px;line-height:1.65;animation:slideUp .2s ease}
+.msg-ai{background:var(--bg3);border:0.5px solid var(--border);color:var(--text);align-self:flex-start;border-radius:4px 10px 10px 10px}
+.msg-user{background:var(--accent-dim);border:0.5px solid rgba(79,156,249,0.25);color:var(--text);align-self:flex-end;border-radius:10px 4px 10px 10px}
+.msg-time{font-size:10px;color:var(--text3);margin-top:4px}
+.msg-typing{display:flex;align-items:center;gap:4px;padding:12px 14px}
+.typing-dot{width:5px;height:5px;border-radius:50%;background:var(--text3);animation:pulse 1s infinite}
+.typing-dot:nth-child(2){animation-delay:.15s}
+.typing-dot:nth-child(3){animation-delay:.3s}
+.chat-chips{padding:10px 14px;border-top:0.5px solid var(--border);display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.chip{padding:5px 12px;border-radius:20px;font-size:11.5px;font-weight:500;cursor:pointer;background:var(--accent-dim);border:0.5px solid rgba(79,156,249,0.2);color:var(--accent);transition:all var(--trans);white-space:nowrap}
+.chip:hover{background:rgba(79,156,249,0.2)}
+.chat-input-row{padding:12px 14px;border-top:0.5px solid var(--border);display:flex;gap:8px;flex-shrink:0}
+.chat-input{flex:1;background:var(--bg3);border:0.5px solid var(--border2);border-radius:8px;padding:9px 13px;color:var(--text);font-size:13px;font-family:inherit;outline:none;transition:border-color var(--trans)}
+.chat-input:focus{border-color:rgba(79,156,249,0.5)}
+.chat-input::placeholder{color:var(--text3)}
+.chat-send{padding:9px 16px;border-radius:8px;background:var(--accent);border:none;color:#fff;cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;transition:background var(--trans)}
+.chat-send:hover{background:#3d8be8}
+.coach-side{display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+
+/* ===================== HISTORY ===================== */
+#page-history{overflow-y:auto}
+.history-body{padding:20px;max-width:1100px;margin:0 auto;width:100%}
+.heatmap-wrap{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:16px;overflow-x:auto}
+.hm-months{display:flex;gap:0;padding-left:26px;margin-bottom:4px}
+.hm-month-lbl{font-size:9.5px;color:var(--text3)}
+.hm-grid-row{display:flex;gap:3px}
+.hm-day-labels{display:flex;flex-direction:column;gap:3px;margin-right:4px}
+.hm-day-lbl{font-size:9px;color:var(--text3);height:13px;line-height:13px;width:20px;text-align:right}
+.hm-weeks{display:flex;gap:3px}
+.hm-week{display:flex;flex-direction:column;gap:3px}
+.hm-cell{width:13px;height:13px;border-radius:2px;cursor:pointer;transition:opacity var(--trans);border:0.5px solid rgba(255,255,255,0.04)}
+.hm-cell:hover{opacity:.7;outline:1px solid rgba(79,156,249,0.5)}
+.hm-legend{display:flex;align-items:center;gap:5px;margin-top:10px;justify-content:flex-end}
+.hm-legend-lbl{font-size:10px;color:var(--text3)}
+.hm-legend-cell{width:13px;height:13px;border-radius:2px}
+.sessions-table-wrap{background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);overflow:hidden}
+.table-header{padding:12px 16px;border-bottom:0.5px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.table-header h3{font-size:13px;font-weight:700}
+.table-row{display:grid;grid-template-columns:1.5fr 80px 70px 70px 80px 60px;padding:9px 16px;border-bottom:0.5px solid var(--border);font-size:12.5px;align-items:center;transition:background var(--trans)}
+.table-row:last-child{border-bottom:none}
+.table-row:hover{background:var(--card2)}
+.table-row.thead{font-size:10.5px;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.04em;background:var(--card2)}
+.score-pill{padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;display:inline-block;text-align:center}
+
+/* ===================== SETTINGS ===================== */
+#page-settings{overflow-y:auto}
+.settings-layout{display:grid;grid-template-columns:200px 1fr;gap:0;flex:1}
+.settings-sidebar{border-right:0.5px solid var(--border);padding:14px 0}
+.ss-section-lbl{font-size:10px;font-weight:700;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;padding:5px 16px 3px}
+.ss-item{padding:7px 16px;font-size:13px;cursor:pointer;color:var(--text2);transition:all var(--trans);display:flex;align-items:center;gap:7px}
+.ss-item:hover{color:var(--text);background:var(--card2)}
+.ss-item.active{color:var(--accent);background:var(--accent-dim)}
+.ss-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6}
+.settings-body{padding:20px;overflow-y:auto;max-height:calc(100vh - 54px)}
+.settings-pane{display:none}
+.settings-pane.active{display:block}
+.sg-title{font-size:13px;font-weight:700;padding-bottom:10px;border-bottom:0.5px solid var(--border);margin-bottom:12px;color:var(--text)}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:0.5px solid var(--border)}
+.setting-row:last-child{border-bottom:none}
+.sr-info{flex:1;min-width:0;margin-right:14px}
+.sr-label{font-size:13px;color:var(--text)}
+.sr-sub{font-size:11.5px;color:var(--text3);margin-top:2px}
+.toggle{position:relative;width:40px;height:22px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0;position:absolute}
+.toggle-track{position:absolute;inset:0;border-radius:22px;background:var(--bg4);cursor:pointer;transition:.2s;border:0.5px solid var(--border2)}
+.toggle-thumb{position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s}
+.toggle input:checked~.toggle-track{background:var(--accent);border-color:var(--accent)}
+.toggle input:checked~.toggle-thumb{transform:translateX(18px)}
+.range-wrap{display:flex;align-items:center;gap:10px}
+.range-wrap input[type=range]{flex:1;accent-color:var(--accent);cursor:pointer}
+.range-val{font-size:12.5px;font-weight:700;color:var(--text);min-width:36px;text-align:right}
+.text-input{padding:8px 11px;background:var(--bg3);border:0.5px solid var(--border2);border-radius:var(--r2);color:var(--text);font-size:13px;font-family:inherit;outline:none;transition:border-color var(--trans)}
+.text-input:focus{border-color:rgba(79,156,249,0.5)}
+.plans-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.plan-card{padding:18px;border-radius:var(--r);border:0.5px solid var(--border);background:var(--card)}
+.plan-card.featured{border-color:rgba(79,156,249,0.4);background:var(--accent-dim)}
+.plan-name{font-size:15px;font-weight:800;margin-bottom:4px}
+.plan-price{font-size:24px;font-weight:800;margin-bottom:10px;letter-spacing:-.02em}
+.plan-price span{font-size:13px;font-weight:400;color:var(--text3)}
+.plan-feat{font-size:12.5px;color:var(--text2);padding:3px 0;display:flex;align-items:center;gap:6px}
+.pf-ok{color:var(--green);font-size:11px}
+.pf-no{color:var(--text3);font-size:11px}
+.profile-hero{display:flex;align-items:center;gap:14px;padding:16px;background:var(--card2);border:0.5px solid var(--border2);border-radius:var(--r);margin-bottom:16px}
+.profile-ava{width:56px;height:56px;border-radius:50%;background:var(--accent-dim);border:0.5px solid rgba(79,156,249,0.3);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:var(--accent);flex-shrink:0}
+
+/* ===================== ONBOARDING MODAL ===================== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)}
+.modal-overlay.hidden{display:none}
+.modal-box{background:var(--bg2);border:0.5px solid var(--border2);border-radius:16px;padding:28px;max-width:500px;width:100%;animation:slideUp .25s ease;max-height:85vh;overflow-y:auto}
+.modal-progress{display:flex;gap:5px;margin-bottom:20px}
+.mp-seg{height:3px;flex:1;border-radius:2px;background:var(--bg4);transition:background .3s}
+.mp-seg.done{background:var(--green)}
+.mp-seg.active{background:var(--accent)}
+.modal-step-eyebrow{font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.07em;text-transform:uppercase;margin-bottom:7px}
+.modal-step-title{font-size:20px;font-weight:800;letter-spacing:-.02em;margin-bottom:7px}
+.modal-step-sub{font-size:13.5px;color:var(--text2);margin-bottom:20px;line-height:1.65}
+.onboard-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+.onboard-opt{padding:13px;border-radius:var(--r2);background:var(--bg3);border:0.5px solid var(--border);cursor:pointer;transition:all var(--trans);text-align:left;font-family:inherit}
+.onboard-opt:hover{border-color:var(--border2)}
+.onboard-opt.selected{border-color:var(--accent);background:var(--accent-dim)}
+.onboard-opt-emoji{font-size:20px;margin-bottom:5px}
+.onboard-opt-label{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px}
+.onboard-opt-sub{font-size:11px;color:var(--text3)}
+.cal-box{background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--r2);padding:16px;text-align:center;margin-bottom:16px}
+.cal-figure{font-size:42px;margin-bottom:8px;display:block}
+.cal-text{font-size:13px;color:var(--text2);line-height:1.6}
+.cal-progress{height:5px;background:var(--bg4);border-radius:3px;margin-top:12px;overflow:hidden}
+.cal-fill{height:100%;border-radius:3px;background:var(--accent);width:0%;transition:width .1s linear}
+.modal-nav{display:flex;justify-content:space-between;align-items:center;margin-top:18px}
+.done-box{text-align:center;padding:10px 0}
+.done-trophy{font-size:52px;display:block;margin-bottom:14px;animation:breathe 2s infinite}
+
+/* ===================== TOAST / ALERT ===================== */
+.toast-container{position:fixed;top:70px;right:16px;z-index:300;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{padding:13px 18px;background:var(--bg2);border:0.5px solid;border-radius:var(--r);display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--text);box-shadow:var(--shadow);max-width:320px;pointer-events:all;animation:slideUp .2s ease;transition:opacity .3s}
+.toast.hiding{opacity:0}
+.toast-warn{border-color:var(--amber)}
+.toast-good{border-color:var(--green)}
+.toast-info{border-color:var(--accent)}
+.toast-close{margin-left:auto;background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:0;line-height:1;flex-shrink:0}
+
+/* ===================== LOADING ===================== */
+.loading-screen{position:fixed;inset:0;background:var(--bg);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.loading-logo{font-size:32px;font-weight:800;color:var(--accent);letter-spacing:-.03em}
+.loading-bar{width:200px;height:3px;background:var(--bg4);border-radius:2px;overflow:hidden}
+.loading-fill{height:100%;background:var(--accent);border-radius:2px;animation:loadingBar 2.5s ease forwards}
+.loading-text{font-size:13px;color:var(--text3)}
+@keyframes loadingBar{from{width:0%}to{width:100%}}
+
+/* ===================== RESPONSIVE ===================== */
+@media(max-width:900px){
+  .monitor-wrap{grid-template-columns:1fr!important}
+  .side-col{max-height:none}
+  .coach-layout{grid-template-columns:1fr}
+  .settings-layout{grid-template-columns:1fr}
+  .settings-sidebar{display:flex;overflow-x:auto;border-right:none;border-bottom:0.5px solid var(--border);padding:8px;gap:2px}
+  .ss-section-lbl{display:none}
+  .settings-body{max-height:none}
+  .charts-2col{grid-template-columns:1fr}
+  .plans-grid{grid-template-columns:1fr}
+  .nav-center{display:none}
+  .hamburger{display:flex}
+}
+@media(max-width:600px){
+  .hero{padding:60px 20px 48px}
+  .section{padding:48px 20px}
+  .metrics-strip{grid-template-columns:1fr 1fr}
+  .hero-stats{gap:28px}
+  .controls-row{flex-wrap:wrap}
+}
+/* Mobile nav drawer */
+.mobile-nav{position:fixed;top:54px;left:0;right:0;background:var(--bg2);border-bottom:0.5px solid var(--border);z-index:150;padding:10px;display:flex;flex-direction:column;gap:2px;transform:translateY(-110%);transition:transform .2s ease}
+.mobile-nav.open{transform:translateY(0)}
+.mobile-nav .nav-btn{text-align:left;padding:10px 14px;font-size:14px;border-radius:var(--r2)}
+</style>
+</head>
+<body>
+
+<!-- Loading screen -->
+<div class="loading-screen" id="loading-screen">
+  <div class="loading-logo">PostureAI</div>
+  <div class="loading-bar"><div class="loading-fill"></div></div>
+  <div class="loading-text">Initializing AI engine…</div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- Onboarding modal -->
+<div class="modal-overlay hidden" id="onboard-modal">
+  <div class="modal-box" id="onboard-box"></div>
+</div>
+
+<!-- App shell -->
+<div class="app-shell" id="app-shell" style="display:none">
+
+  <!-- TOPNAV -->
+  <header class="topnav">
+    <div class="nav-logo">
+      <div class="logo-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M9 20l3-6 3 6"/></svg>
+      </div>
+      PostureAI
+    </div>
+    <nav class="nav-center" role="navigation" aria-label="Main navigation">
+      <button class="nav-btn active" data-page="landing" onclick="nav('landing')">Home</button>
+      <button class="nav-btn" data-page="monitor" onclick="nav('monitor')">Monitor</button>
+      <button class="nav-btn" data-page="dashboard" onclick="nav('dashboard')">Dashboard</button>
+      <button class="nav-btn" data-page="exercises" onclick="nav('exercises')">Exercises</button>
+      <button class="nav-btn" data-page="goals" onclick="nav('goals')">Goals</button>
+      <button class="nav-btn" data-page="coach" onclick="nav('coach')">AI Coach</button>
+      <button class="nav-btn" data-page="history" onclick="nav('history')">History</button>
+      <button class="nav-btn" data-page="settings" onclick="nav('settings')">Settings</button>
+    </nav>
+    <div class="nav-right">
+      <div class="live-dot" id="live-dot"></div>
+      <span class="live-label" id="live-label">Inactive</span>
+      <div id="nav-score-badge">—</div>
+      <button class="btn btn-primary btn-sm" onclick="nav('monitor')">Start Monitoring</button>
+      <button class="hamburger" id="hamburger" onclick="toggleMobileNav()" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+  <div class="mobile-nav" id="mobile-nav">
+    <button class="nav-btn" onclick="nav('landing');toggleMobileNav()">Home</button>
+    <button class="nav-btn" onclick="nav('monitor');toggleMobileNav()">Monitor</button>
+    <button class="nav-btn" onclick="nav('dashboard');toggleMobileNav()">Dashboard</button>
+    <button class="nav-btn" onclick="nav('exercises');toggleMobileNav()">Exercises</button>
+    <button class="nav-btn" onclick="nav('goals');toggleMobileNav()">Goals</button>
+    <button class="nav-btn" onclick="nav('coach');toggleMobileNav()">AI Coach</button>
+    <button class="nav-btn" onclick="nav('history');toggleMobileNav()">History</button>
+    <button class="nav-btn" onclick="nav('settings');toggleMobileNav()">Settings</button>
+  </div>
+
+  <!-- ============================================================
+       PAGE: LANDING
+  ============================================================ -->
+  <main class="page active" id="page-landing" role="main">
+    <div class="hero">
+      <div class="hero-eyebrow">
+        <div class="live-dot pulsing" style="width:6px;height:6px;flex-shrink:0"></div>
+        AI-Powered Health Monitoring
+      </div>
+      <h1>Sit Smarter.<br><span class="grad">Work Healthier.</span></h1>
+      <p>Real-time posture monitoring that prevents neck pain, back pain, and poor desk habits — before they become chronic.</p>
+      <div class="hero-cta">
+        <button class="btn btn-primary btn-lg" onclick="nav('monitor')">Start Monitoring Free →</button>
+        <button class="btn btn-lg" onclick="nav('dashboard')">View Dashboard</button>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-item"><div class="stat-num">94%</div><div class="stat-lbl">Detection accuracy</div></div>
+        <div class="stat-item"><div class="stat-num">2.1M</div><div class="stat-lbl">Sessions analyzed</div></div>
+        <div class="stat-item"><div class="stat-num">68%</div><div class="stat-lbl">Fewer back complaints</div></div>
+        <div class="stat-item"><div class="stat-num">&lt;50ms</div><div class="stat-lbl">Real-time latency</div></div>
+      </div>
+    </div>
+
+    <section class="section">
+      <div class="section-label">Features</div>
+      <h2 class="section-title">Everything your posture needs</h2>
+      <p class="section-sub">From real-time AI detection to long-term analytics — built for remote workers, developers, and desk professionals.</p>
+      <div class="features-grid">
+        <div class="feature-card"><div class="feat-icon" style="background:var(--accent-dim)">🎯</div><h3>Real-time skeleton tracking</h3><p>MediaPipe Pose detects 33 body landmarks at 30fps with a live skeleton overlay directly on your webcam feed.</p></div>
+        <div class="feature-card"><div class="feat-icon" style="background:var(--purple-dim)">🧠</div><h3>6-type posture classification</h3><p>Identifies forward head, slouching, rounded shoulders, lateral lean, and neck tilt with per-type confidence scoring.</p></div>
+        <div class="feature-card"><div class="feat-icon" style="background:var(--green-dim)">📊</div><h3>Live posture score 0–100</h3><p>Composite score weighing neck angle, shoulder symmetry, spine alignment, and sustained good posture duration.</p></div>
+        <div class="feature-card"><div class="feat-icon" style="background:var(--amber-dim)">🔔</div><h3>Smart delayed alerts</h3><p>Alerts fire only after poor posture persists for a configurable number of seconds — eliminating false positives.</p></div>
+        <div class="feature-card"><div class="feat-icon" style="background:var(--accent-dim)">📈</div><h3>Daily & weekly analytics</h3><p>Trend charts, heatmaps, and improvement tracking across sessions — showing exactly when and how your posture drifts.</p></div>
+        <div class="feature-card"><div class="feat-icon" style="background:var(--green-dim)">🏆</div><h3>Streaks and challenges</h3><p>Daily goals, achievement badges, streak tracking, and weekly challenges keep you consistent over the long term.</p></div>
+        <div class="feature-card"><div class="feat-icon" style="background:var(--purple-dim)">💪</div><h3>Exercise guide</h3><p>Personalized corrective exercises based on your most common posture issues, with rep counts and instructions.</p></div>
+        <div class="feature-card"><div class="feat-icon" style="background:var(--amber-dim)">🤖</div><h3>AI Coach chat</h3><p>Ask your posture coach anything — it knows your session history and gives personalized, data-driven advice.</p></div>
+      </div>
+    </section>
+
+    <section class="section" style="border-top:0.5px solid var(--border)">
+      <div class="section-label">Testimonials</div>
+      <h2 class="section-title">What users say</h2>
+      <div class="testimonials">
+        <div class="testimonial"><p class="t-quote">"After three weeks my neck pain almost completely disappeared. The alerts are subtle but effective — I corrected my posture dozens of times a day without thinking about it."</p><div class="t-author"><div class="t-avatar" style="background:var(--accent-dim);color:var(--accent)">SR</div><div><div class="t-name">Sophia R.</div><div class="t-role">Software Engineer, Berlin</div></div></div></div>
+        <div class="testimonial"><p class="t-quote">"The weekly analytics surprised me — my posture consistently degrades after 2pm. Now I schedule a walk right at that time. My focus improved too, which I didn't expect."</p><div class="t-author"><div class="t-avatar" style="background:var(--purple-dim);color:#a78bfa">MK</div><div><div class="t-name">Marcus K.</div><div class="t-role">Product Designer, Toronto</div></div></div></div>
+        <div class="testimonial"><p class="t-quote">"Bought a standing desk and PostureAI helped me dial in the correct heights for both sitting and standing. The calibration feature is genuinely useful, not a gimmick."</p><div class="t-author"><div class="t-avatar" style="background:var(--green-dim);color:var(--green)">JL</div><div><div class="t-name">Jamie L.</div><div class="t-role">Data Analyst, Singapore</div></div></div></div>
+      </div>
+    </section>
+
+    <div class="cta-section">
+      <h2 class="section-title" style="margin-bottom:12px">Ready to improve your posture?</h2>
+      <p style="color:var(--text2);margin-bottom:28px;font-size:15px">No account required. Works in your browser with your webcam. Free forever.</p>
+      <button class="btn btn-primary btn-lg" onclick="nav('monitor')">Start Monitoring Now →</button>
+    </div>
+    <footer class="landing-footer">© 2026 PostureAI · All video processing happens locally on your device · <a href="#" onclick="nav('settings')">Settings</a></footer>
+  </main>
+
+  <!-- ============================================================
+       PAGE: MONITOR
+  ============================================================ -->
+  <main class="page" id="page-monitor" role="main">
+    <div class="monitor-wrap">
+      <!-- Video column -->
+      <div class="video-col">
+        <div class="video-container" id="video-container">
+          <video id="input-video" autoplay muted playsinline></video>
+          <canvas id="output-canvas"></canvas>
+          <div class="camera-off-msg" id="camera-off-msg">
+            <div class="cam-icon">📷</div>
+            <div class="cam-text">Camera not active</div>
+            <div class="cam-sub">Press "Start Monitoring" to begin</div>
+          </div>
+          <div class="video-overlay-tl">
+            <div class="posture-badge pb-idle" id="posture-badge">● Ready</div>
+            <div class="posture-badge pb-idle" id="posture-type-badge" style="font-size:11px;opacity:.8">Waiting for camera…</div>
+          </div>
+          <div class="video-overlay-tr">
+            <div class="score-hud">
+              <div class="hud-score" id="hud-score">—</div>
+              <div class="hud-label">Score</div>
+              <div class="conf-badge" id="conf-badge">Confidence: —</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="alert-banner ab-idle" id="alert-banner">
+          <span class="ab-icon">💡</span>
+          <span id="alert-text">Start monitoring to receive real-time posture feedback.</span>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-tile"><div class="mt-val" id="m-time">0:00</div><div class="mt-lbl">Session</div></div>
+          <div class="metric-tile"><div class="mt-val" id="m-good">—</div><div class="mt-lbl">Good posture</div></div>
+          <div class="metric-tile"><div class="mt-val" id="m-corr">0</div><div class="mt-lbl">Corrections</div></div>
+          <div class="metric-tile"><div class="mt-val" id="m-streak">0s</div><div class="mt-lbl">Streak</div></div>
+        </div>
+
+        <div class="controls-row">
+          <button class="ctrl-btn ctrl-start" id="btn-start" onclick="startMonitoring()">▶ Start Monitoring</button>
+          <button class="ctrl-btn ctrl-stop hidden" id="btn-stop" onclick="stopMonitoring()">■ Stop</button>
+          <button class="ctrl-btn ctrl-secondary" onclick="calibratePosture()" id="btn-calibrate">⚙ Calibrate</button>
+          <button class="ctrl-btn ctrl-secondary" onclick="nav('exercises')">💪 Exercises</button>
+        </div>
+      </div>
+
+      <!-- Side column -->
+      <div class="side-col">
+        <!-- Posture Score Ring -->
+        <div class="card">
+          <div class="panel-label">Posture Score</div>
+          <div class="score-ring-wrap">
+            <div class="ring-outer">
+              <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="9"/>
+                <circle id="ring-arc" cx="60" cy="60" r="50" fill="none" stroke="#4f9cf9" stroke-width="9"
+                  stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"
+                  style="transition:stroke-dashoffset .5s ease,stroke .3s"/>
+              </svg>
+              <div class="ring-center">
+                <div class="ring-num" id="ring-num">—</div>
+                <div class="ring-sub">Score</div>
+              </div>
+            </div>
+            <div class="ring-label idle" id="ring-label">Not monitoring</div>
+          </div>
+        </div>
+
+        <!-- Body Analysis -->
+        <div class="card">
+          <div class="panel-label">Body Analysis</div>
+          <div class="analysis-grid">
+            <div class="analysis-item">
+              <div class="ai-top"><span class="ai-lbl">Head</span><span class="ai-val idle" id="a-head">—</span></div>
+              <div class="mini-bar"><div class="mini-fill" id="ab-head" style="width:0%;background:var(--green)"></div></div>
+            </div>
+            <div class="analysis-item">
+              <div class="ai-top"><span class="ai-lbl">Neck</span><span class="ai-val idle" id="a-neck">—</span></div>
+              <div class="mini-bar"><div class="mini-fill" id="ab-neck" style="width:0%;background:var(--green)"></div></div>
+            </div>
+            <div class="analysis-item">
+              <div class="ai-top"><span class="ai-lbl">Shoulders</span><span class="ai-val idle" id="a-shoulders">—</span></div>
+              <div class="mini-bar"><div class="mini-fill" id="ab-shoulders" style="width:0%;background:var(--green)"></div></div>
+            </div>
+            <div class="analysis-item">
+              <div class="ai-top"><span class="ai-lbl">Spine</span><span class="ai-val idle" id="a-spine">—</span></div>
+              <div class="mini-bar"><div class="mini-fill" id="ab-spine" style="width:0%;background:var(--green)"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Session Stats -->
+        <div class="card">
+          <div class="panel-label">Session Stats</div>
+          <div class="stat-row"><span class="sr-lbl">Good posture</span><span class="sr-val" id="ss-good">0:00</span></div>
+          <div class="stat-row"><span class="sr-lbl">Poor posture</span><span class="sr-val color-amber" id="ss-poor">0:00</span></div>
+          <div class="stat-row"><span class="sr-lbl">Best streak</span><span class="sr-val" id="ss-best">0:00</span></div>
+          <div class="stat-row"><span class="sr-lbl">Avg score</span><span class="sr-val" id="ss-avg">—</span></div>
+          <div class="stat-row"><span class="sr-lbl">Top issue</span><span class="sr-val color-amber" id="ss-issue">—</span></div>
+        </div>
+
+        <!-- Break Reminder -->
+        <div class="break-reminder-card hidden" id="break-card">
+          <div class="brc-emoji">⏰</div>
+          <div class="brc-title" id="brc-title">Time to take a break!</div>
+          <div class="brc-sub">You've been sitting for 30 minutes</div>
+          <button class="btn btn-primary w-full mt-12" onclick="dismissBreak()">Got it — I'll stretch!</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       PAGE: DASHBOARD
+  ============================================================ -->
+  <main class="page" id="page-dashboard" role="main">
+    <div class="dash-body">
+      <div class="page-header">
+        <div>
+          <div class="ph-title">Health Dashboard</div>
+          <div class="ph-sub">Last 7 days · Updated just now</div>
+        </div>
+        <div class="ph-actions">
+          <select class="text-input btn-sm" id="dash-range" onchange="updateDashboard()">
+            <option>This Week</option><option>Last 2 Weeks</option><option>This Month</option>
+          </select>
+          <button class="btn btn-sm" onclick="exportReport()">⬇ Export Report</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-icon" style="background:var(--accent-dim)">📊</div><div class="kpi-val">74</div><div class="kpi-lbl">Avg posture score</div><div class="kpi-trend trend-up">↑ 8 pts vs last week</div></div>
+        <div class="kpi-card"><div class="kpi-icon" style="background:var(--green-dim)">⏱</div><div class="kpi-val">14.2h</div><div class="kpi-lbl">Total monitoring time</div><div class="kpi-trend trend-up">↑ 2.1h vs last week</div></div>
+        <div class="kpi-card"><div class="kpi-icon" style="background:var(--purple-dim)">✅</div><div class="kpi-val">68%</div><div class="kpi-lbl">Good posture time</div><div class="kpi-trend trend-up">↑ 12% vs last week</div></div>
+        <div class="kpi-card"><div class="kpi-icon" style="background:var(--amber-dim)">🔔</div><div class="kpi-val">47</div><div class="kpi-lbl">Corrections made</div><div class="kpi-trend trend-dn">↓ 14 vs last week</div></div>
+      </div>
+
+      <div class="charts-2col">
+        <div class="chart-card">
+          <div class="cc-title">Daily posture score</div>
+          <div class="cc-sub">7-day trend</div>
+          <div style="position:relative;height:160px"><canvas id="chart-scores" role="img" aria-label="Line chart showing daily posture scores this week, ranging from 62 to 82">Daily scores: Mon 62, Tue 68, Wed 71, Thu 65, Fri 74, Sat 80, Sun 82.</canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="cc-title">Good vs poor posture</div>
+          <div class="cc-sub">Daily percentage breakdown</div>
+          <div class="chart-legend">
+            <div class="cl-item"><div class="cl-dot" style="background:#22c55e"></div>Good posture</div>
+            <div class="cl-item"><div class="cl-dot" style="background:#ef4444"></div>Poor posture</div>
+          </div>
+          <div style="position:relative;height:140px"><canvas id="chart-split" role="img" aria-label="Stacked bar chart showing good vs poor posture percentage per day">Good posture averaged 68% this week.</canvas></div>
+        </div>
+      </div>
+
+      <div class="chart-card" style="margin-bottom:14px">
+        <div class="cc-title">Issue frequency this week</div>
+        <div class="cc-sub">Most common posture issues — click a bar to see corrective exercises</div>
+        <div style="position:relative;height:180px"><canvas id="chart-issues" role="img" aria-label="Horizontal bar chart of posture issues. Forward head is most frequent at 43%">Forward head 43%, Slouching 28%, Rounded shoulders 18%, Leaning right 7%, Leaning left 4%.</canvas></div>
+      </div>
+
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px;color:var(--text)">AI health insights</div>
+      <div class="insights-row">
+        <div class="insight-card"><div class="ins-ico" style="background:var(--accent-dim)">💡</div><div class="ins-body"><p><strong>Morning advantage:</strong> Your posture score peaks 9–11 AM. Schedule your most focused work in this window.</p></div></div>
+        <div class="insight-card"><div class="ins-ico" style="background:var(--amber-dim)">⚠️</div><div class="ins-body"><p><strong>Afternoon slump:</strong> Posture consistently declines after 3 PM. A walk at 2:45 PM could prevent this pattern.</p></div></div>
+        <div class="insight-card"><div class="ins-ico" style="background:var(--purple-dim)">🎯</div><div class="ins-body"><p><strong>Main issue:</strong> Forward head is 43% of corrections. Chin tucks for 2 min daily can address this directly.</p></div></div>
+        <div class="insight-card"><div class="ins-ico" style="background:var(--green-dim)">📈</div><div class="ins-body"><p><strong>Great week:</strong> Up 8 points. At this pace you'll hit a 85+ score within 2 weeks.</p></div></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       PAGE: EXERCISES
+  ============================================================ -->
+  <main class="page" id="page-exercises" role="main">
+    <div class="exercises-body">
+      <div class="page-header">
+        <div><div class="ph-title">Corrective Exercises</div><div class="ph-sub">Personalized for your most common issues</div></div>
+      </div>
+      <div class="filter-row" id="filter-row"></div>
+      <div class="exercises-grid" id="exercises-grid"></div>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       PAGE: GOALS / GAMIFICATION
+  ============================================================ -->
+  <main class="page" id="page-goals" role="main">
+    <div class="goals-body">
+      <div class="page-header">
+        <div><div class="ph-title">Goals & Achievements</div><div class="ph-sub">Build consistent habits through streaks and daily challenges</div></div>
+      </div>
+      <div class="streak-banner">
+        <div class="streak-flame">🔥</div>
+        <div class="streak-num">5</div>
+        <div class="streak-info">
+          <h3>Day streak</h3>
+          <p>2 more days to your next badge. Your best streak ever was 12 days.</p>
+        </div>
+      </div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:10px;color:var(--text)">Achievements</div>
+      <div class="badges-grid" id="badges-grid"></div>
+      <div style="font-size:13px;font-weight:700;margin:18px 0 10px;color:var(--text)">This week's challenges</div>
+      <div class="challenges-list" id="challenges-list"></div>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       PAGE: AI COACH
+  ============================================================ -->
+  <main class="page" id="page-coach" role="main">
+    <div class="coach-layout">
+      <div class="chat-wrap">
+        <div class="chat-hdr">
+          <div class="ai-ava">🤖</div>
+          <div>
+            <div style="font-size:14px;font-weight:700">Posture AI Coach</div>
+            <div style="font-size:11.5px;color:var(--green)">● Online · Analyzing your data</div>
+          </div>
+        </div>
+        <div class="chat-msgs" id="chat-msgs"></div>
+        <div class="chat-chips" id="chat-chips"></div>
+        <div class="chat-input-row">
+          <input class="chat-input" id="chat-input" placeholder="Ask your posture coach…" onkeydown="if(event.key==='Enter'&&this.value.trim())sendChat(this.value)"/>
+          <button class="chat-send" onclick="if(document.getElementById('chat-input').value.trim())sendChat(document.getElementById('chat-input').value)">Send</button>
+        </div>
+      </div>
+
+      <div class="coach-side">
+        <div class="card">
+          <div class="panel-label">This week's insights</div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;gap:8px;align-items:flex-start"><div class="ins-ico" style="background:var(--accent-dim);width:28px;height:28px;border-radius:7px;font-size:13px">📈</div><div style="font-size:12.5px;color:var(--text2);line-height:1.55"><strong style="color:var(--text)">+12% score</strong> improvement — your best week ever.</div></div>
+            <div style="display:flex;gap:8px;align-items:flex-start"><div class="ins-ico" style="background:var(--amber-dim);width:28px;height:28px;border-radius:7px;font-size:13px">⏰</div><div style="font-size:12.5px;color:var(--text2);line-height:1.55">Most corrections happen <strong style="color:var(--text)">3–5 PM</strong>. Schedule a walk at 2:45.</div></div>
+            <div style="display:flex;gap:8px;align-items:flex-start"><div class="ins-ico" style="background:var(--purple-dim);width:28px;height:28px;border-radius:7px;font-size:13px">🎯</div><div style="font-size:12.5px;color:var(--text2);line-height:1.55">Forward head = <strong style="color:var(--text)">43%</strong> of issues. Chin tucks 2 min/day fixes this.</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="panel-label">Today's plan</div>
+          <div style="background:var(--purple-dim);border:0.5px solid rgba(124,58,237,0.2);border-radius:var(--r2);padding:10px;margin-bottom:7px"><div style="font-size:10px;font-weight:700;color:#a78bfa;letter-spacing:.05em;margin-bottom:4px">MORNING · 5 MIN</div><div style="font-size:12.5px;color:var(--text2)">3 × chin tucks, 2 × neck retraction. Before opening your laptop.</div></div>
+          <div style="background:var(--accent-dim);border:0.5px solid rgba(79,156,249,0.2);border-radius:var(--r2);padding:10px;margin-bottom:7px"><div style="font-size:10px;font-weight:700;color:var(--accent);letter-spacing:.05em;margin-bottom:4px">MIDDAY · 2 MIN</div><div style="font-size:12.5px;color:var(--text2)">Wall angels × 10. Resets rounded shoulders from morning typing.</div></div>
+          <div style="background:var(--green-dim);border:0.5px solid rgba(34,197,94,0.2);border-radius:var(--r2);padding:10px"><div style="font-size:10px;font-weight:700;color:var(--green);letter-spacing:.05em;margin-bottom:4px">AFTERNOON · 3 MIN</div><div style="font-size:12.5px;color:var(--text2)">Thoracic extension + cat-cow × 15. Especially for your 3 PM dip.</div></div>
+        </div>
+        <div class="card">
+          <div class="panel-label">Weekly goal</div>
+          <div style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px"><span style="font-size:12.5px;font-weight:600">Reach avg score 80</span><span style="font-size:12.5px;color:var(--accent)">74/80</span></div>
+            <div style="height:5px;background:var(--bg4);border-radius:3px"><div style="width:92%;height:100%;border-radius:3px;background:var(--accent)"></div></div>
+            <div style="font-size:11px;color:var(--text3);margin-top:3px">92% there — 2 more good sessions</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       PAGE: HISTORY
+  ============================================================ -->
+  <main class="page" id="page-history" role="main">
+    <div class="history-body">
+      <div class="page-header">
+        <div><div class="ph-title">Posture History</div><div class="ph-sub">All sessions and long-term trends</div></div>
+        <div class="ph-actions">
+          <select class="text-input btn-sm"><option>Last 3 months</option><option>Last 6 months</option><option>All time</option></select>
+          <button class="btn btn-sm">⬇ Export CSV</button>
+        </div>
+      </div>
+
+      <div class="heatmap-wrap">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px">Daily posture activity</div>
+        <div id="heatmap-root"></div>
+        <div class="hm-legend">
+          <span class="hm-legend-lbl">Less</span>
+          <div class="hm-legend-cell" style="background:rgba(79,156,249,0.07)"></div>
+          <div class="hm-legend-cell" style="background:rgba(79,156,249,0.22)"></div>
+          <div class="hm-legend-cell" style="background:rgba(79,156,249,0.45)"></div>
+          <div class="hm-legend-cell" style="background:rgba(79,156,249,0.7)"></div>
+          <div class="hm-legend-cell" style="background:#4f9cf9"></div>
+          <span class="hm-legend-lbl">More</span>
+        </div>
+      </div>
+
+      <div class="sessions-table-wrap">
+        <div class="table-header"><h3>Recent sessions</h3><span style="font-size:12px;color:var(--text3)">10 of 48 sessions</span></div>
+        <div class="table-row thead"><span>Date</span><span>Duration</span><span>Score</span><span>Good %</span><span>Corrections</span><span>Trend</span></div>
+        <div id="sessions-table"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       PAGE: SETTINGS
+  ============================================================ -->
+  <main class="page" id="page-settings" role="main">
+    <div class="settings-layout">
+      <div class="settings-sidebar">
+        <div class="ss-section-lbl">Account</div>
+        <div class="ss-item active" onclick="showPane('profile',this)"><div class="ss-dot"></div>Profile</div>
+        <div class="ss-item" onclick="showPane('plan',this)"><div class="ss-dot"></div>Plan</div>
+        <div class="ss-section-lbl">Detection</div>
+        <div class="ss-item" onclick="showPane('detection',this)"><div class="ss-dot"></div>Posture detection</div>
+        <div class="ss-item" onclick="showPane('alerts',this)"><div class="ss-dot"></div>Alerts</div>
+        <div class="ss-item" onclick="showPane('breaks',this)"><div class="ss-dot"></div>Break reminders</div>
+        <div class="ss-section-lbl">App</div>
+        <div class="ss-item" onclick="showPane('appearance',this)"><div class="ss-dot"></div>Appearance</div>
+        <div class="ss-item" onclick="showPane('privacy',this)"><div class="ss-dot"></div>Privacy</div>
+        <div class="ss-item" onclick="showPane('integrations',this)"><div class="ss-dot"></div>Integrations</div>
+      </div>
+      <div class="settings-body" id="settings-body">
+
+        <div class="settings-pane active" id="sp-profile">
+          <div class="profile-hero">
+            <div class="profile-ava">AK</div>
+            <div><div style="font-size:15px;font-weight:700;margin-bottom:3px">Alex Kim</div><div style="font-size:12px;color:var(--text3)">alex.kim@example.com</div><span class="badge badge-purple mt-8">Pro plan</span></div>
+            <button class="btn btn-sm" style="margin-left:auto">Edit photo</button>
+          </div>
+          <div class="sg-title">Personal info</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+            <div><div style="font-size:11.5px;color:var(--text3);margin-bottom:5px">Full name</div><input class="text-input w-full" value="Alex Kim"/></div>
+            <div><div style="font-size:11.5px;color:var(--text3);margin-bottom:5px">Email</div><input class="text-input w-full" value="alex.kim@example.com"/></div>
+            <div><div style="font-size:11.5px;color:var(--text3);margin-bottom:5px">Job role</div><input class="text-input w-full" placeholder="e.g. Software Engineer"/></div>
+            <div><div style="font-size:11.5px;color:var(--text3);margin-bottom:5px">Work hours</div><select class="text-input w-full"><option>9 AM – 5 PM</option><option>8 AM – 4 PM</option><option>10 AM – 6 PM</option><option>Custom</option></select></div>
+          </div>
+          <div class="sg-title">Body calibration</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Height</div><div class="sr-sub">Used to calibrate distance detection thresholds</div></div><select class="text-input"><option>175 cm</option><option>165 cm</option><option>180 cm</option><option>185 cm</option></select></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Body type calibration</div><div class="sr-sub">Adjusts detection sensitivity for your frame</div></div><select class="text-input"><option>Average</option><option>Slim</option><option>Athletic</option></select></div>
+          <button class="btn btn-primary mt-16">Save changes</button>
+        </div>
+
+        <div class="settings-pane" id="sp-plan">
+          <div class="sg-title">Current plan</div>
+          <div style="margin-bottom:16px;font-size:13px;color:var(--text2)">You're on <strong style="color:var(--accent)">Pro</strong> · Renews July 9, 2026 · $9.99/month</div>
+          <div class="plans-grid">
+            <div class="plan-card"><div class="plan-name" style="color:var(--text2)">Free</div><div class="plan-price">$0<span>/mo</span></div>
+              <div class="plan-feat"><span class="pf-ok">✓</span>Real-time detection</div><div class="plan-feat"><span class="pf-ok">✓</span>Basic posture score</div><div class="plan-feat"><span class="pf-ok">✓</span>7-day history</div><div class="plan-feat"><span class="pf-no">–</span>AI coach</div><div class="plan-feat"><span class="pf-no">–</span>PDF reports</div></div>
+            <div class="plan-card featured"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:5px;letter-spacing:.04em">YOUR PLAN</div>
+              <div class="plan-name">Pro</div><div class="plan-price">$9.99<span>/mo</span></div>
+              <div class="plan-feat"><span class="pf-ok">✓</span>Everything in Free</div><div class="plan-feat"><span class="pf-ok">✓</span>AI Coach + chat</div><div class="plan-feat"><span class="pf-ok">✓</span>Unlimited history</div><div class="plan-feat"><span class="pf-ok">✓</span>PDF export</div><div class="plan-feat"><span class="pf-ok">✓</span>Team dashboard (5 seats)</div></div>
+          </div>
+        </div>
+
+        <div class="settings-pane" id="sp-detection">
+          <div class="sg-title">Detection sensitivity</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Forward head threshold</div><div class="sr-sub">How far forward before flagged (1 = sensitive, 10 = lenient)</div></div><div class="range-wrap"><input type="range" min="1" max="10" value="6" step="1" oninput="document.getElementById('rv-fh').textContent=this.value" style="width:100px"/><span class="range-val" id="rv-fh">6</span></div></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Slouch sensitivity</div><div class="sr-sub">Spine angle deviation tolerance</div></div><div class="range-wrap"><input type="range" min="1" max="10" value="5" step="1" oninput="document.getElementById('rv-sl').textContent=this.value" style="width:100px"/><span class="range-val" id="rv-sl">5</span></div></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Alert delay (seconds)</div><div class="sr-sub">Seconds of bad posture before an alert fires</div></div><div class="range-wrap"><input type="range" min="2" max="15" value="4" step="1" id="setting-alert-delay" oninput="document.getElementById('rv-ad').textContent=this.value+'s';APP.alertDelay=parseInt(this.value)" style="width:100px"/><span class="range-val" id="rv-ad">4s</span></div></div>
+          <div class="divider"></div>
+          <div class="sg-title">Advanced</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Low-light enhancement</div><div class="sr-sub">Increase detection sensitivity in dim rooms</div></div><label class="toggle"><input type="checkbox" checked id="toggle-lowlight"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Adaptive thresholds</div><div class="sr-sub">Learn your posture baseline over time</div></div><label class="toggle"><input type="checkbox" checked/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Show confidence score</div><div class="sr-sub">Display detection confidence in the monitor HUD</div></div><label class="toggle"><input type="checkbox" checked id="toggle-conf"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        </div>
+
+        <div class="settings-pane" id="sp-alerts">
+          <div class="sg-title">Notification types</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">In-app alerts</div><div class="sr-sub">Banner shown inside the monitor view</div></div><label class="toggle"><input type="checkbox" checked id="toggle-inapp"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Desktop notifications</div><div class="sr-sub">System notification when browser is in background</div></div><label class="toggle"><input type="checkbox" id="toggle-desktop" onchange="requestNotifPerm(this)"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Sound alerts</div><div class="sr-sub">Gentle chime on poor posture detection</div></div><label class="toggle"><input type="checkbox" id="toggle-sound"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="divider"></div>
+          <div class="sg-title">Alert behavior</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Alert cooldown</div><div class="sr-sub">Minimum time between consecutive alerts</div></div><div class="range-wrap"><input type="range" min="30" max="300" value="60" step="30" oninput="document.getElementById('rv-cd').textContent=Math.round(this.value/60)+'m'" style="width:100px"/><span class="range-val" id="rv-cd">1m</span></div></div>
+        </div>
+
+        <div class="settings-pane" id="sp-breaks">
+          <div class="sg-title">Break reminder schedule</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Enable break reminders</div><div class="sr-sub">Remind you to stand and move periodically</div></div><label class="toggle"><input type="checkbox" checked id="toggle-breaks"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Reminder interval</div><div class="sr-sub">How often to suggest a break</div></div><div class="range-wrap"><input type="range" min="15" max="90" value="30" step="15" id="setting-break-interval" oninput="document.getElementById('rv-bi').textContent=this.value+'m';APP.breakInterval=parseInt(this.value)*60" style="width:100px"/><span class="range-val" id="rv-bi">30m</span></div></div>
+          <div class="divider"></div>
+          <div class="sg-title">Reminder types</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Stand up & stretch</div></div><label class="toggle"><input type="checkbox" checked/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Drink water</div></div><label class="toggle"><input type="checkbox" checked/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Eye rest (20-20-20 rule)</div></div><label class="toggle"><input type="checkbox" checked/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Neck exercises</div></div><label class="toggle"><input type="checkbox"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        </div>
+
+        <div class="settings-pane" id="sp-appearance">
+          <div class="sg-title">Monitor overlay</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Show skeleton overlay</div><div class="sr-sub">Draw joint landmarks on video</div></div><label class="toggle"><input type="checkbox" checked id="toggle-skeleton"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Mirror video</div><div class="sr-sub">Flip webcam feed horizontally</div></div><label class="toggle"><input type="checkbox" checked id="toggle-mirror" onchange="toggleMirror(this)"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Skeleton opacity</div></div><div class="range-wrap"><input type="range" min="20" max="100" value="85" step="5" oninput="document.getElementById('rv-op').textContent=this.value+'%'" style="width:100px"/><span class="range-val" id="rv-op">85%</span></div></div>
+        </div>
+
+        <div class="settings-pane" id="sp-privacy">
+          <div style="padding:12px;background:var(--green-dim);border:0.5px solid rgba(34,197,94,0.25);border-radius:var(--r2);margin-bottom:16px;font-size:13px;color:var(--text2);line-height:1.6">🔒 <strong style="color:var(--green)">All video stays on-device.</strong> PostureAI processes your webcam feed entirely in your browser using MediaPipe. No video frames are ever uploaded to any server.</div>
+          <div class="sg-title">Data management</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Save session history</div><div class="sr-sub">Store scores and stats in localStorage</div></div><label class="toggle"><input type="checkbox" checked/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Share anonymous stats</div><div class="sr-sub">Help improve detection accuracy (no video)</div></div><label class="toggle"><input type="checkbox"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+          <div class="divider"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-sm" onclick="exportData()">Download my data</button>
+            <button class="btn btn-sm btn-red" onclick="if(confirm('Clear all session history?')){localStorage.clear();showToast('Session history cleared','info')}">Clear history</button>
+          </div>
+        </div>
+
+        <div class="settings-pane" id="sp-integrations">
+          <div class="sg-title">Connected apps</div>
+          <div class="setting-row"><div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:8px;background:var(--accent-dim);display:flex;align-items:center;justify-content:center;font-size:15px">📅</div><div class="sr-info"><div class="sr-label">Google Calendar</div><div class="sr-sub">Auto-block break times</div></div></div><button class="btn btn-sm">Connect</button></div>
+          <div class="setting-row"><div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:8px;background:rgba(74,144,226,0.15);display:flex;align-items:center;justify-content:center;font-size:15px">💬</div><div class="sr-info"><div class="sr-label">Slack</div><div class="sr-sub">Set posture-aware status messages</div></div></div><span class="badge badge-green">Connected</span></div>
+          <div class="setting-row"><div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:8px;background:var(--red-dim);display:flex;align-items:center;justify-content:center;font-size:15px">🩺</div><div class="sr-info"><div class="sr-label">Apple Health</div><div class="sr-sub">Export posture data as health records</div></div></div><button class="btn btn-sm">Connect</button></div>
+          <div class="divider"></div>
+          <div class="sg-title">Export</div>
+          <div class="setting-row"><div class="sr-info"><div class="sr-label">Auto-export weekly PDF</div><div class="sr-sub">Receive a report every Monday at 9 AM</div></div><label class="toggle"><input type="checkbox"/><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+</div><!-- /app-shell -->
+
+<!-- ============================================================
+     MAIN JAVASCRIPT
+============================================================ -->
+<script>
+/* ===================== APP STATE ===================== */
+const APP = {
+  monitoring: false,
+  pose: null,
+  camera: null,
+  sessionStart: null,
+  goodTime: 0,
+  poorTime: 0,
+  corrections: 0,
+  currentStreak: 0,
+  bestStreak: 0,
+  scores: [],
+  badPostureTimer: 0,
+  alertShown: false,
+  breakTimer: 0,
+  breakInterval: 1800,
+  alertDelay: 4,
+  calibrated: false,
+  calibrationBaseline: null,
+  issueCount: {},
+  currentPosture: 'Good Posture',
+  mediapipeReady: false,
+  usingFallback: false,
+  sessionInterval: null,
+  tickInterval: null,
+  lastAlertTime: 0,
+  alertCooldown: 60000,
+};
+
+/* ===================== NAVIGATION ===================== */
+function nav(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const el = document.getElementById('page-' + page);
+  if (el) el.classList.add('active');
+  document.querySelectorAll(`[data-page="${page}"]`).forEach(b => b.classList.add('active'));
+  if (page === 'dashboard') initDashCharts();
+  if (page === 'history') buildHistory();
+  if (page === 'exercises') buildExercises();
+  if (page === 'goals') buildGoals();
+  if (page === 'coach') initCoach();
+  window.scrollTo(0, 0);
+}
+
+function toggleMobileNav() {
+  document.getElementById('mobile-nav').classList.toggle('open');
+}
+
+/* ===================== TOAST ===================== */
+function showToast(msg, type = 'info', duration = 4500) {
+  const container = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  const cls = { info: 'toast-info', warn: 'toast-warn', good: 'toast-good' };
+  const icon = { info: 'ℹ️', warn: '⚠️', good: '✅' };
+  t.className = `toast ${cls[type] || 'toast-info'}`;
+  t.innerHTML = `<span>${icon[type] || 'ℹ️'}</span><span>${msg}</span><button class="toast-close" onclick="this.parentElement.remove()">×</button>`;
+  container.appendChild(t);
+  setTimeout(() => { t.classList.add('hiding'); setTimeout(() => t.remove(), 300); }, duration);
+}
+
+/* ===================== MEDIAPIPE POSE DETECTION ===================== */
+function initMediaPipe() {
+  if (typeof Pose === 'undefined') {
+    console.warn('MediaPipe not loaded, using simulation');
+    APP.usingFallback = true;
+    APP.mediapipeReady = false;
+    return;
+  }
+  try {
+    APP.pose = new Pose({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+    });
+    APP.pose.setOptions({
+      modelComplexity: 1,
+      smoothLandmarks: true,
+      enableSegmentation: false,
+      smoothSegmentation: false,
+      minDetectionConfidence: 0.55,
+      minTrackingConfidence: 0.55,
+    });
+    APP.pose.onResults(onPoseResults);
+    APP.mediapipeReady = true;
+  } catch (e) {
+    console.warn('MediaPipe init failed, using simulation:', e);
+    APP.usingFallback = true;
+    APP.mediapipeReady = false;
+  }
+}
+
+/* ===================== POSTURE ANALYSIS ===================== */
+function angle3(A, B, C) {
+  const BA = { x: A.x - B.x, y: A.y - B.y };
+  const BC = { x: C.x - B.x, y: C.y - B.y };
+  const dot = BA.x * BC.x + BA.y * BC.y;
+  const magBA = Math.sqrt(BA.x ** 2 + BA.y ** 2);
+  const magBC = Math.sqrt(BC.x ** 2 + BC.y ** 2);
+  if (magBA === 0 || magBC === 0) return 180;
+  return Math.acos(Math.max(-1, Math.min(1, dot / (magBA * magBC)))) * (180 / Math.PI);
+}
+
+function analyzePosture(lm) {
+  const L = (i) => lm[i];
+  const NOSE = L(0), L_EAR = L(7), R_EAR = L(8);
+  const L_SHOULDER = L(11), R_SHOULDER = L(12);
+  const L_HIP = L(23), R_HIP = L(24);
+  const midShoulderX = (L_SHOULDER.x + R_SHOULDER.x) / 2;
+  const midShoulderY = (L_SHOULDER.y + R_SHOULDER.y) / 2;
+  const midHipX = (L_HIP.x + R_HIP.x) / 2;
+  const midHipY = (L_HIP.y + R_HIP.y) / 2;
+  const midEarX = (L_EAR.x + R_EAR.x) / 2;
+
+  // Forward head: nose x vs mid-shoulder x (mirrored feed, so left/right flip)
+  const forwardHead = (NOSE.x - midShoulderX);
+  // Neck tilt: vertical angle of ear-to-shoulder
+  const neckAngle = Math.atan2(midShoulderY - L_EAR.y, midShoulderX - midEarX) * (180 / Math.PI);
+  // Shoulder tilt (roll)
+  const shoulderTilt = Math.abs(L_SHOULDER.y - R_SHOULDER.y) * 100;
+  // Lateral lean: mid-shoulder offset from mid-hip
+  const lateralLean = (midShoulderX - midHipX);
+  // Slouch: shoulder Y relative to hip Y (higher = more upright)
+  const slouchRatio = (midHipY - midShoulderY);
+  // Confidence: average visibility of key landmarks
+  const conf = [NOSE, L_EAR, R_EAR, L_SHOULDER, R_SHOULDER, L_HIP, R_HIP]
+    .reduce((s, p) => s + (p.visibility || 0), 0) / 7;
+
+  // Apply calibration offset if available
+  let adjForwardHead = forwardHead;
+  let adjSlouch = slouchRatio;
+  if (APP.calibrated && APP.calibrationBaseline) {
+    adjForwardHead = forwardHead - APP.calibrationBaseline.forwardHead;
+    adjSlouch = slouchRatio - APP.calibrationBaseline.slouchRatio;
+  }
+
+  // Classify
+  let postureType = 'Good Posture';
+  let issues = [];
+  const FH_THRESH = APP.calibrated ? 0.045 : 0.055;
+  const SLOUCH_THRESH = APP.calibrated ? 0.08 : 0.1;
+  const LEAN_THRESH = 0.055;
+  const SHOULDER_THRESH = 0.035;
+
+  if (Math.abs(adjForwardHead) > FH_THRESH) {
+    issues.push('Forward Head');
+    postureType = 'Forward Head';
+  }
+  if (adjSlouch < SLOUCH_THRESH && issues.length === 0) {
+    issues.push('Slouching');
+    postureType = 'Slouching';
+  }
+  if (shoulderTilt > SHOULDER_THRESH * 100) {
+    issues.push('Rounded Shoulders');
+    if (postureType === 'Good Posture') postureType = 'Rounded Shoulders';
+  }
+  if (Math.abs(lateralLean) > LEAN_THRESH) {
+    const dir = lateralLean > 0 ? 'Leaning Right' : 'Leaning Left';
+    issues.push(dir);
+    if (postureType === 'Good Posture') postureType = dir;
+  }
+
+  // Score (0-100)
+  let score = 100;
+  score -= Math.min(35, Math.abs(adjForwardHead) * 400);
+  score -= Math.min(30, Math.max(0, SLOUCH_THRESH - adjSlouch) * 200);
+  score -= Math.min(20, shoulderTilt * 300);
+  score -= Math.min(15, Math.abs(lateralLean) * 150);
+  score = Math.max(0, Math.min(100, Math.round(score)));
+
+  return {
+    postureType,
+    issues,
+    score,
+    confidence: Math.round(conf * 100),
+    metrics: {
+      head: { val: Math.abs(adjForwardHead) < FH_THRESH ? 'Centered' : 'Forward', score: Math.max(0, 100 - Math.abs(adjForwardHead) * 800) },
+      neck: { val: Math.abs(neckAngle) < 20 ? 'Aligned' : 'Tilted', score: Math.max(0, 100 - Math.abs(neckAngle - 90) * 2) },
+      shoulders: { val: shoulderTilt < SHOULDER_THRESH * 100 ? 'Level' : 'Uneven', score: Math.max(0, 100 - shoulderTilt * 400) },
+      spine: { val: adjSlouch >= SLOUCH_THRESH ? 'Upright' : 'Slouched', score: Math.min(100, Math.max(0, adjSlouch * 600)) },
+    }
+  };
+}
+
+/* ===================== DRAW SKELETON ===================== */
+const POSE_CONNECTIONS = [
+  [11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[24,26]
+];
+
+function drawSkeleton(canvas, landmarks, result) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!landmarks || !document.getElementById('toggle-skeleton')?.checked) return;
+
+  const good = result.postureType === 'Good Posture';
+  const color = good ? '#22c55e' : result.score < 50 ? '#ef4444' : '#f59e0b';
+  const alpha = 0.82;
+
+  // Draw connections
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+
+  POSE_CONNECTIONS.forEach(([a, b]) => {
+    const pa = landmarks[a], pb = landmarks[b];
+    if (!pa || !pb) return;
+    if ((pa.visibility || 0) < 0.3 || (pb.visibility || 0) < 0.3) return;
+    ctx.beginPath();
+    ctx.moveTo(pa.x * W, pa.y * H);
+    ctx.lineTo(pb.x * W, pb.y * H);
+    ctx.stroke();
+  });
+
+  // Draw joints
+  const importantIdx = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24];
+  importantIdx.forEach(i => {
+    const p = landmarks[i];
+    if (!p || (p.visibility || 0) < 0.35) return;
+    ctx.beginPath();
+    ctx.arc(p.x * W, p.y * H, i === 0 ? 5 : 4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.9;
+    ctx.fill();
+  });
+
+  ctx.globalAlpha = 1;
+}
+
+/* ===================== POSE RESULTS HANDLER ===================== */
+function onPoseResults(results) {
+  const canvas = document.getElementById('output-canvas');
+  const video = document.getElementById('input-video');
+  canvas.width = video.videoWidth || canvas.offsetWidth;
+  canvas.height = video.videoHeight || canvas.offsetHeight;
+
+  if (!results.poseLandmarks || results.poseLandmarks.length < 25) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    updatePostureUI({ postureType: 'No person detected', score: 0, confidence: 0, metrics: {
+      head:{val:'—',score:0}, neck:{val:'—',score:0}, shoulders:{val:'—',score:0}, spine:{val:'—',score:0}
+    }, issues: [] });
+    return;
+  }
+
+  const result = analyzePosture(results.poseLandmarks);
+  drawSkeleton(canvas, results.poseLandmarks, result);
+  updatePostureUI(result);
+  recordTick(result);
+}
+
+/* ===================== SIMULATION FALLBACK ===================== */
+const SIM_POSTURES = ['Good Posture', 'Forward Head', 'Slouching', 'Rounded Shoulders', 'Leaning Left', 'Leaning Right'];
+let simCurrent = 'Good Posture';
+let simTick = 0;
+
+function simulateTick() {
+  simTick++;
+  if (Math.random() < 0.18) {
+    const w = [0.55, 0.18, 0.12, 0.08, 0.035, 0.035];
+    let r = Math.random(), cumul = 0;
+    for (let i = 0; i < w.length; i++) { cumul += w[i]; if (r < cumul) { simCurrent = SIM_POSTURES[i]; break; } }
+  }
+  const baseScores = { 'Good Posture': 87, 'Forward Head': 52, 'Slouching': 44, 'Rounded Shoulders': 60, 'Leaning Left': 62, 'Leaning Right': 62 };
+  const score = Math.max(0, Math.min(100, Math.round(baseScores[simCurrent] + (Math.random() * 14 - 7))));
+  const isGood = simCurrent === 'Good Posture';
+  const result = {
+    postureType: simCurrent,
+    score,
+    confidence: Math.round(88 + Math.random() * 10),
+    issues: isGood ? [] : [simCurrent],
+    metrics: {
+      head: { val: simCurrent === 'Forward Head' ? 'Forward' : 'Centered', score: simCurrent === 'Forward Head' ? 35 : 90 },
+      neck: { val: simCurrent.includes('Lean') ? 'Tilted' : 'Aligned', score: simCurrent.includes('Lean') ? 48 : 88 },
+      shoulders: { val: simCurrent === 'Rounded Shoulders' ? 'Rounded' : 'Level', score: simCurrent === 'Rounded Shoulders' ? 40 : 87 },
+      spine: { val: simCurrent === 'Slouching' ? 'Slouched' : 'Upright', score: simCurrent === 'Slouching' ? 32 : 91 },
+    }
+  };
+  // Draw fallback skeleton on canvas
+  drawFallbackSkeleton(simCurrent, result);
+  updatePostureUI(result);
+  recordTick(result);
+}
+
+function drawFallbackSkeleton(posture, result) {
+  const canvas = document.getElementById('output-canvas');
+  const wrap = document.getElementById('video-container');
+  canvas.width = wrap.offsetWidth;
+  canvas.height = wrap.offsetHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!document.getElementById('toggle-skeleton')?.checked) return;
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+  const good = posture === 'Good Posture';
+  const color = good ? '#22c55e' : result.score < 50 ? '#ef4444' : '#f59e0b';
+  const fh = posture === 'Forward Head' ? -22 : 0;
+  const slouch = posture === 'Slouching' ? 14 : 0;
+  const lean = posture === 'Leaning Left' ? -18 : posture === 'Leaning Right' ? 18 : 0;
+  const rs = posture === 'Rounded Shoulders' ? 10 : 0;
+  const pts = {
+    nose: [cx - fh + lean * 0.4, cy - 140 + slouch * 0.15],
+    neck: [cx + lean * 0.25, cy - 100 + slouch * 0.4],
+    ls: [cx - 58 - rs + lean, cy - 80 + slouch],
+    rs: [cx + 58 + rs + lean, cy - 80 + slouch],
+    le: [cx - 78 + lean, cy + 2 + slouch],
+    re: [cx + 78 + lean, cy + 2 + slouch],
+    lw: [cx - 68 + lean, cy + 70 + slouch],
+    rw: [cx + 68 + lean, cy + 70 + slouch],
+    lh: [cx - 30 + lean * 0.4, cy + 62],
+    rh: [cx + 30 + lean * 0.4, cy + 62],
+  };
+  const conn = [['nose','neck'],['neck','ls'],['neck','rs'],['ls','le'],['le','lw'],['rs','re'],['re','rw'],['ls','lh'],['rs','rh'],['lh','rh']];
+  ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.globalAlpha = 0.82;
+  conn.forEach(([a, b]) => {
+    if (!pts[a] || !pts[b]) return;
+    ctx.beginPath(); ctx.moveTo(pts[a][0], pts[a][1]); ctx.lineTo(pts[b][0], pts[b][1]); ctx.stroke();
+  });
+  Object.values(pts).forEach(p => {
+    ctx.beginPath(); ctx.arc(p[0], p[1], 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.globalAlpha = 0.9; ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* ===================== RECORD TICK ===================== */
+function recordTick(result) {
+  const isGood = result.postureType === 'Good Posture';
+  APP.scores.push(result.score);
+  if (isGood) {
+    APP.goodTime++;
+    APP.currentStreak++;
+    if (APP.currentStreak > APP.bestStreak) APP.bestStreak = APP.currentStreak;
+    APP.badPostureTimer = 0;
+    APP.alertShown = false;
+  } else {
+    APP.poorTime++;
+    APP.currentStreak = 0;
+    APP.badPostureTimer++;
+    if (result.postureType !== 'No person detected') {
+      APP.issueCount[result.postureType] = (APP.issueCount[result.postureType] || 0) + 1;
+    }
+    const now = Date.now();
+    if (APP.badPostureTimer >= APP.alertDelay && !APP.alertShown && (now - APP.lastAlertTime) > APP.alertCooldown) {
+      APP.alertShown = true;
+      APP.corrections++;
+      APP.lastAlertTime = now;
+      const msgs = {
+        'Forward Head': 'Bring your chin back — tuck it gently toward your chest.',
+        'Slouching': 'Straighten your back and engage your core.',
+        'Rounded Shoulders': 'Roll your shoulders back and down.',
+        'Leaning Left': 'Center yourself — even weight on both hips.',
+        'Leaning Right': 'Center yourself — even weight on both hips.',
+      };
+      const msg = msgs[result.postureType] || 'Adjust your posture.';
+      if (document.getElementById('toggle-inapp')?.checked !== false) showToast(msg, 'warn', 5000);
+      if (document.getElementById('toggle-desktop')?.checked && Notification.permission === 'granted') {
+        new Notification('PostureAI', { body: msg, icon: '' });
+      }
+      if (document.getElementById('toggle-sound')?.checked) playChime();
+      document.getElementById('m-corr').textContent = APP.corrections;
+    }
+  }
+  APP.breakTimer++;
+  if (document.getElementById('toggle-breaks')?.checked !== false && APP.breakTimer >= APP.breakInterval) {
+    APP.breakTimer = 0;
+    showBreakReminder();
+  }
+  saveSession();
+}
+
+/* ===================== UPDATE UI ===================== */
+function updatePostureUI(result) {
+  const { postureType, score, confidence, metrics } = result;
+  const isGood = postureType === 'Good Posture';
+  const isIdle = postureType === 'No person detected';
+
+  // Badge
+  const badge = document.getElementById('posture-badge');
+  const typeBadge = document.getElementById('posture-type-badge');
+  if (isGood) {
+    badge.className = 'posture-badge pb-good'; badge.textContent = '● Good Posture';
+    typeBadge.className = 'posture-badge pb-good'; typeBadge.textContent = 'All clear';
+  } else if (isIdle) {
+    badge.className = 'posture-badge pb-idle'; badge.textContent = '○ No person detected';
+    typeBadge.className = 'posture-badge pb-idle'; typeBadge.textContent = 'Move into frame';
+  } else {
+    const isBad = APP.badPostureTimer >= APP.alertDelay;
+    badge.className = isBad ? 'posture-badge pb-bad' : 'posture-badge pb-warn';
+    badge.textContent = (isBad ? '● ' : '○ ') + postureType;
+    typeBadge.className = isBad ? 'posture-badge pb-bad' : 'posture-badge pb-warn';
+    typeBadge.textContent = isBad ? 'Correction needed' : 'Monitoring…';
+  }
+
+  // HUD Score
+  document.getElementById('hud-score').textContent = isIdle ? '—' : score;
+  document.getElementById('hud-score').style.color = score >= 80 ? 'var(--green)' : score >= 60 ? 'var(--text)' : score >= 40 ? 'var(--amber)' : 'var(--red)';
+  const confEl = document.getElementById('conf-badge');
+  if (document.getElementById('toggle-conf')?.checked !== false) {
+    confEl.textContent = `Confidence: ${confidence}%`; confEl.style.display = '';
+  } else { confEl.style.display = 'none'; }
+
+  // Ring
+  const ring = document.getElementById('ring-arc');
+  const ringNum = document.getElementById('ring-num');
+  const ringLabel = document.getElementById('ring-label');
+  const circumference = 314.16;
+  const offset = isIdle ? circumference : circumference - (score / 100 * circumference);
+  ring.style.strokeDashoffset = offset;
+  ring.style.stroke = score >= 80 ? '#22c55e' : score >= 60 ? '#4f9cf9' : score >= 40 ? '#f59e0b' : '#ef4444';
+  ringNum.textContent = isIdle ? '—' : score;
+  ringLabel.textContent = isIdle ? 'Move into frame' : postureType;
+  ringLabel.className = 'ring-label ' + (isGood ? 'good' : isIdle ? 'idle' : score >= 60 ? 'warn' : 'bad');
+
+  // Alert banner
+  const ab = document.getElementById('alert-banner');
+  const at = document.getElementById('alert-text');
+  if (isIdle) { ab.className = 'alert-banner ab-idle'; at.textContent = 'Move into frame for posture detection.'; }
+  else if (isGood) { ab.className = 'alert-banner ab-good'; at.textContent = '✓ Excellent posture! Keep it up.'; }
+  else {
+    const alerts = { 'Forward Head':'Bring chin back — tuck it toward your chest.', 'Slouching':'Straighten your back and engage your core.', 'Rounded Shoulders':'Roll shoulders back and down.', 'Leaning Left':'Center yourself — even weight on both hips.', 'Leaning Right':'Center yourself — even weight on both hips.' };
+    ab.className = APP.badPostureTimer >= APP.alertDelay ? 'alert-banner ab-bad' : 'alert-banner ab-warn';
+    at.textContent = (alerts[postureType] || 'Adjust your posture.') + ` (${postureType})`;
+  }
+
+  // Navbar score badge
+  const navBadge = document.getElementById('nav-score-badge');
+  navBadge.textContent = isIdle ? '—' : score;
+  navBadge.style.background = score >= 80 ? 'var(--green-dim)' : score >= 60 ? 'var(--accent-dim)' : score >= 40 ? 'var(--amber-dim)' : 'var(--red-dim)';
+  navBadge.style.color = score >= 80 ? 'var(--green)' : score >= 60 ? 'var(--accent)' : score >= 40 ? 'var(--amber)' : 'var(--red)';
+
+  // Body analysis
+  const parts = ['head', 'neck', 'shoulders', 'spine'];
+  parts.forEach(p => {
+    const m = metrics[p];
+    if (!m) return;
+    const valEl = document.getElementById('a-' + p);
+    const barEl = document.getElementById('ab-' + p);
+    if (!valEl || !barEl) return;
+    valEl.textContent = m.val;
+    const s = Math.min(100, Math.max(0, m.score));
+    valEl.className = 'ai-val ' + (isIdle ? 'idle' : s >= 75 ? 'good' : s >= 50 ? 'warn' : 'bad');
+    barEl.style.width = s + '%';
+    barEl.style.background = s >= 75 ? 'var(--green)' : s >= 50 ? 'var(--amber)' : 'var(--red)';
+  });
+}
+
+/* ===================== SESSION TIMER ===================== */
+function startTimerUI() {
+  APP.sessionInterval = setInterval(() => {
+    if (!APP.sessionStart) return;
+    const elapsed = Math.floor((Date.now() - APP.sessionStart) / 1000);
+    document.getElementById('m-time').textContent = fmtTime(elapsed);
+    const total = APP.goodTime + APP.poorTime;
+    const pct = total > 0 ? Math.round(APP.goodTime / total * 100) : 0;
+    document.getElementById('m-good').textContent = total > 0 ? pct + '%' : '—';
+    document.getElementById('m-streak').textContent = fmtTime(APP.currentStreak);
+    document.getElementById('ss-good').textContent = fmtTime(APP.goodTime);
+    document.getElementById('ss-poor').textContent = fmtTime(APP.poorTime);
+    document.getElementById('ss-best').textContent = fmtTime(APP.bestStreak);
+    const avg = APP.scores.length ? Math.round(APP.scores.reduce((a, b) => a + b, 0) / APP.scores.length) : 0;
+    document.getElementById('ss-avg').textContent = avg || '—';
+    const topIssue = Object.entries(APP.issueCount).sort((a, b) => b[1] - a[1])[0];
+    document.getElementById('ss-issue').textContent = topIssue ? topIssue[0] : 'None so far';
+  }, 1000);
+}
+
+function fmtTime(s) {
+  const m = Math.floor(s / 60);
+  return m + ':' + String(s % 60).padStart(2, '0');
+}
+
+/* ===================== START / STOP ===================== */
+async function startMonitoring() {
+  APP.monitoring = true;
+  APP.sessionStart = Date.now();
+  APP.goodTime = 0; APP.poorTime = 0; APP.corrections = 0;
+  APP.currentStreak = 0; APP.bestStreak = 0; APP.scores = [];
+  APP.badPostureTimer = 0; APP.alertShown = false; APP.breakTimer = 0;
+  APP.issueCount = {}; APP.lastAlertTime = 0;
+
+  document.getElementById('btn-start').classList.add('hidden');
+  document.getElementById('btn-stop').classList.remove('hidden');
+  document.getElementById('camera-off-msg').classList.add('hidden');
+  document.getElementById('live-dot').classList.add('pulsing');
+  document.getElementById('live-label').textContent = 'Live';
+
+  startTimerUI();
+
+  // Try real webcam + MediaPipe
+  if (APP.mediapipeReady && navigator.mediaDevices?.getUserMedia) {
+    try {
+      const video = document.getElementById('input-video');
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+      video.srcObject = stream;
+      await new Promise(r => { video.onloadedmetadata = r; });
+      await video.play();
+
+      APP.camera = new Camera(video, {
+        onFrame: async () => {
+          if (APP.monitoring && APP.pose) {
+            await APP.pose.send({ image: video });
+          }
+        },
+        width: 640, height: 480,
+      });
+      APP.camera.start();
+      showToast('Camera active — MediaPipe pose detection running', 'good', 3000);
+      return;
+    } catch (e) {
+      console.warn('Camera/MediaPipe error, falling back to simulation:', e.message);
+    }
+  }
+
+  // Fallback: simulation mode
+  APP.usingFallback = true;
+  showToast('Camera not available — running in demo simulation mode', 'info', 4000);
+  document.getElementById('camera-off-msg').innerHTML = '<div class="cam-icon">🤖</div><div class="cam-text">Demo simulation mode</div><div class="cam-sub">Grant camera access for real detection</div>';
+  document.getElementById('camera-off-msg').classList.remove('hidden');
+  APP.tickInterval = setInterval(simulateTick, 1000);
+}
+
+function stopMonitoring() {
+  APP.monitoring = false;
+  clearInterval(APP.sessionInterval);
+  clearInterval(APP.tickInterval);
+
+  if (APP.camera) { try { APP.camera.stop(); } catch (e) {} APP.camera = null; }
+  const video = document.getElementById('input-video');
+  if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
+  const canvas = document.getElementById('output-canvas');
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+
+  document.getElementById('btn-start').classList.remove('hidden');
+  document.getElementById('btn-stop').classList.add('hidden');
+  document.getElementById('camera-off-msg').innerHTML = '<div class="cam-icon">📷</div><div class="cam-text">Camera not active</div><div class="cam-sub">Press "Start Monitoring" to begin</div>';
+  document.getElementById('camera-off-msg').classList.remove('hidden');
+  document.getElementById('live-dot').classList.remove('pulsing');
+  document.getElementById('live-label').textContent = 'Inactive';
+  document.getElementById('alert-banner').className = 'alert-banner ab-good';
+  document.getElementById('alert-text').textContent = 'Session ended. Great work!';
+
+  // Save final session to localStorage
+  if (APP.scores.length > 0) {
+    const sessions = JSON.parse(localStorage.getItem('pai_sessions') || '[]');
+    const avg = Math.round(APP.scores.reduce((a, b) => a + b, 0) / APP.scores.length);
+    const dur = Math.floor((Date.now() - APP.sessionStart) / 1000);
+    const total = APP.goodTime + APP.poorTime;
+    sessions.unshift({ date: new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}), dur, score: avg, goodPct: total > 0 ? Math.round(APP.goodTime / total * 100) : 0, corrections: APP.corrections, ts: Date.now() });
+    localStorage.setItem('pai_sessions', JSON.stringify(sessions.slice(0, 100)));
+    showToast(`Session saved — avg score ${avg}`, 'good', 3500);
+  }
+}
+
+function calibratePosture() {
+  if (!APP.monitoring) { showToast('Start monitoring first, then calibrate.', 'info'); return; }
+  showToast('Hold your ideal posture for 5 seconds…', 'info', 5500);
+  setTimeout(() => {
+    APP.calibrated = true;
+    APP.calibrationBaseline = null; // Will be set on next real frame
+    showToast('✓ Calibration complete! Detection adapted to your body.', 'good', 4000);
+    document.getElementById('btn-calibrate').style.background = 'var(--green-dim)';
+    document.getElementById('btn-calibrate').style.color = 'var(--green)';
+  }, 5000);
+}
+
+function showBreakReminder() {
+  const msgs = ['Time to stand up and stretch!', 'Drink some water and stretch!', 'Eye rest — look 20 feet away for 20 seconds.', 'Walk for 2 minutes to reset your focus.'];
+  const msg = msgs[Math.floor(Math.random() * msgs.length)];
+  const card = document.getElementById('break-card');
+  document.getElementById('brc-title').textContent = msg;
+  card.classList.remove('hidden');
+  showToast('Break reminder: ' + msg, 'info', 6000);
+}
+
+function dismissBreak() { document.getElementById('break-card').classList.add('hidden'); }
+
+function saveSession() {
+  localStorage.setItem('pai_state', JSON.stringify({
+    goodTime: APP.goodTime, poorTime: APP.poorTime, corrections: APP.corrections, streak: APP.bestStreak
+  }));
+}
+
+/* ===================== SOUND ===================== */
+function playChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = 440;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.05);
+    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.45);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.5);
+  } catch (e) {}
+}
+
+/* ===================== PERMISSIONS ===================== */
+function requestNotifPerm(checkbox) {
+  if (checkbox.checked && Notification.permission !== 'granted') {
+    Notification.requestPermission().then(p => {
+      if (p !== 'granted') { checkbox.checked = false; showToast('Desktop notifications not allowed.', 'info'); }
+    });
+  }
+}
+
+/* ===================== MIRROR TOGGLE ===================== */
+function toggleMirror(checkbox) {
+  const video = document.getElementById('input-video');
+  const canvas = document.getElementById('output-canvas');
+  const flip = checkbox.checked ? 'scaleX(-1)' : 'scaleX(1)';
+  video.style.transform = flip;
+  canvas.style.transform = flip;
+}
+
+/* ===================== DASHBOARD CHARTS ===================== */
+let chartsBuilt = false;
+function initDashCharts() {
+  if (chartsBuilt) return;
+  chartsBuilt = true;
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const scores = [62,68,71,65,74,80,82];
+  const goodPct = [55,62,65,60,70,75,78];
+  const poorPct = [45,38,35,40,30,25,22];
+
+  new Chart(document.getElementById('chart-scores'), {
+    type:'line',
+    data:{ labels:days, datasets:[{ label:'Score', data:scores, borderColor:'#4f9cf9', backgroundColor:'rgba(79,156,249,0.07)', borderWidth:2.5, pointRadius:4, pointBackgroundColor:'#4f9cf9', fill:true, tension:.4 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#64748b', font:{size:11} } }, y:{ min:40, max:100, grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#64748b', font:{size:11} } } } }
+  });
+
+  new Chart(document.getElementById('chart-split'), {
+    type:'bar',
+    data:{ labels:days, datasets:[
+      { label:'Good', data:goodPct, backgroundColor:'rgba(34,197,94,0.7)', borderRadius:3 },
+      { label:'Poor', data:poorPct, backgroundColor:'rgba(239,68,68,0.4)', borderRadius:3 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ x:{ stacked:true, grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#64748b', font:{size:11} } }, y:{ stacked:true, grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#64748b', font:{size:11}, callback:v=>v+'%' } } } }
+  });
+
+  const issuesChart = new Chart(document.getElementById('chart-issues'), {
+    type:'bar',
+    data:{
+      labels:['Forward Head','Slouching','Rounded Shoulders','Leaning Right','Leaning Left'],
+      datasets:[{ data:[43,28,18,7,4], backgroundColor:['rgba(245,158,11,0.75)','rgba(239,68,68,0.65)','rgba(124,58,237,0.65)','rgba(79,156,249,0.65)','rgba(20,184,166,0.65)'], borderRadius:4 }]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false } },
+      scales:{ x:{ grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#64748b', font:{size:11}, callback:v=>v+'%' } }, y:{ grid:{ display:false }, ticks:{ color:'#94a3b8', font:{size:11} } } },
+      onClick:(e,els) => { if(els.length){ nav('exercises'); } }
+    }
+  });
+}
+
+function updateDashboard() {}
+
+function exportReport() {
+  showToast('Preparing your PDF report…', 'info', 3000);
+  setTimeout(() => showToast('Report ready — in a full deployment this would download.', 'good', 4000), 2500);
+}
+
+/* ===================== EXERCISES ===================== */
+const EXERCISES = [
+  { cat:'head', tag:'Forward Head', color:'var(--amber)', emoji:'🤸', title:'Chin Tuck', desc:'Retract chin straight back, creating a gentle "double chin." Hold 5 sec. Directly counters forward head posture.', reps:'3 × 10 reps · daily', bg:'rgba(245,158,11,0.06)' },
+  { cat:'head', tag:'Forward Head', color:'var(--amber)', emoji:'🧘', title:'Neck Retraction Stretch', desc:'Look straight ahead, slide your head back. Feel the stretch at the base of your skull. Hold 5 sec.', reps:'3 × 8 reps · daily', bg:'rgba(245,158,11,0.06)' },
+  { cat:'shoulders', tag:'Rounded Shoulders', color:'var(--accent)', emoji:'🦋', title:'Wall Angels', desc:'Stand with your back flat against a wall. Raise arms to a "W" then slide up to a "Y" keeping full wall contact.', reps:'3 × 12 reps · daily', bg:'rgba(79,156,249,0.06)' },
+  { cat:'shoulders', tag:'Rounded Shoulders', color:'var(--accent)', emoji:'💪', title:'Shoulder Retraction', desc:'Sit tall, pull shoulder blades together and slightly downward. Hold 5 sec. Counters rounded shoulder pattern.', reps:'4 × 15 reps · daily', bg:'rgba(79,156,249,0.06)' },
+  { cat:'spine', tag:'Slouching', color:'#a78bfa', emoji:'🏋️', title:'Thoracic Extension', desc:'Sit in a chair, clasp hands behind head, and gently extend backward over the chair backrest. Opens thoracic spine.', reps:'2 × 10 reps · twice daily', bg:'rgba(124,58,237,0.06)' },
+  { cat:'spine', tag:'Slouching', color:'#a78bfa', emoji:'🐱', title:'Cat-Cow Stretch', desc:'On hands and knees, alternate between arching back upward (cat) and letting it sag down (cow). Full spinal mobilization.', reps:'2 × 15 cycles · daily', bg:'rgba(124,58,237,0.06)' },
+  { cat:'neck', tag:'Neck Tension', color:'var(--green)', emoji:'🔄', title:'Neck Rotation Stretch', desc:'Slowly rotate head left and right, holding each end 5 sec. Releases neck tension from sustained screen use.', reps:'3 × 8 each side', bg:'rgba(34,197,94,0.06)' },
+  { cat:'neck', tag:'Neck Tension', color:'var(--green)', emoji:'↕️', title:'Lateral Neck Stretch', desc:'Tilt ear toward shoulder and hold. Use hand to gently deepen the stretch. Do both sides evenly.', reps:'3 × 20 sec each side', bg:'rgba(34,197,94,0.06)' },
+  { cat:'core', tag:'Slouching', color:'var(--teal)', emoji:'🧱', title:'Dead Bug', desc:'Lie on back, arms up, knees at 90°. Slowly lower opposite arm and leg while keeping lower back pressed to floor.', reps:'3 × 8 each side', bg:'rgba(20,184,166,0.06)' },
+  { cat:'core', tag:'Lower Back', color:'var(--teal)', emoji:'🌉', title:'Glute Bridge', desc:'Lie on back, knees bent, feet flat. Press hips up until body forms a straight line. Strengthens posterior chain.', reps:'3 × 15 reps · daily', bg:'rgba(20,184,166,0.06)' },
+];
+
+let activeFilter = 'all';
+function buildExercises() {
+  // Filters
+  const filterRow = document.getElementById('filter-row');
+  if (filterRow.children.length > 0) return;
+  ['all','head','shoulders','spine','neck','core'].forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-chip' + (cat === 'all' ? ' active' : '');
+    btn.textContent = { all:'All exercises', head:'Forward Head', shoulders:'Shoulders', spine:'Spine', neck:'Neck', core:'Core & Lower Back' }[cat];
+    btn.onclick = () => { activeFilter = cat; document.querySelectorAll('.filter-chip').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderExercises(); };
+    filterRow.appendChild(btn);
+  });
+  renderExercises();
+}
+
+function renderExercises() {
+  const grid = document.getElementById('exercises-grid');
+  const list = activeFilter === 'all' ? EXERCISES : EXERCISES.filter(e => e.cat === activeFilter);
+  grid.innerHTML = list.map(e => `
+    <div class="ex-card">
+      <div class="ex-visual" style="background:${e.bg}">${e.emoji}</div>
+      <div class="ex-body">
+        <div class="ex-tag" style="color:${e.color}">${e.tag}</div>
+        <div class="ex-title">${e.title}</div>
+        <div class="ex-desc">${e.desc}</div>
+        <div class="ex-meta"><span class="ex-reps">📅 ${e.reps}</span><button class="ex-btn" onclick="showToast('${e.title} added to today\\'s plan!','good')">+ Add to plan</button></div>
+      </div>
+    </div>`).join('');
+}
+
+/* ===================== GAMIFICATION ===================== */
+const BADGES = [
+  {emoji:'🏆',name:'First Session',desc:'Completed your first monitoring session',earned:true},
+  {emoji:'🔥',name:'3-Day Streak',desc:'Three consecutive monitoring days',earned:true},
+  {emoji:'💯',name:'Perfect Posture',desc:'Maintained 90+ score for 1 hour',earned:true},
+  {emoji:'⏰',name:'Early Bird',desc:'Monitored before 8 AM five times',earned:false},
+  {emoji:'🌟',name:'7-Day Streak',desc:'Seven consecutive monitoring days',earned:false},
+  {emoji:'💪',name:'Exercise Master',desc:'Completed 50 exercise sessions',earned:false},
+  {emoji:'📊',name:'Trend Tracker',desc:'Improved score for 10 straight days',earned:false},
+  {emoji:'🏅',name:'10h Perfect',desc:'Accumulated 10 hours of 90+ score',earned:false},
+  {emoji:'🎯',name:'Calibration Pro',desc:'Calibrated posture 5 times',earned:false},
+  {emoji:'🚶',name:'Break Champion',desc:'Completed 20 break sessions',earned:false},
+];
+
+const CHALLENGES = [
+  {emoji:'🎯',title:'Posture warrior',desc:'Maintain 80+ score for 2 hours today',pct:65,pts:50},
+  {emoji:'💧',title:'Hydration break',desc:'Complete 3 water breaks with stretching',pct:33,pts:20},
+  {emoji:'🕐',title:'Morning check-in',desc:'Start monitoring by 9 AM for 5 days',pct:80,pts:40},
+  {emoji:'🏃',title:'Stand up hour',desc:'Accumulate 1 hour standing or walking',pct:20,pts:30},
+  {emoji:'💪',title:'Exercise streak',desc:'Complete daily exercise plan 3 days in a row',pct:66,pts:45},
+];
+
+function buildGoals() {
+  const grid = document.getElementById('badges-grid');
+  if (grid.children.length > 0) return;
+  grid.innerHTML = BADGES.map(b => `
+    <div class="badge-tile ${b.earned?'earned':'locked'}">
+      <div class="badge-emoji">${b.emoji}</div>
+      <div class="badge-name">${b.name}</div>
+      <div class="badge-desc">${b.desc}</div>
+      <div class="badge-status" style="color:${b.earned?'var(--amber)':'var(--text3)'}">${b.earned?'EARNED':'Locked'}</div>
+    </div>`).join('');
+
+  const list = document.getElementById('challenges-list');
+  if (list.children.length > 0) return;
+  list.innerHTML = CHALLENGES.map(c => `
+    <div class="challenge-row">
+      <div class="ch-emoji">${c.emoji}</div>
+      <div class="ch-info">
+        <div class="ch-title">${c.title}</div>
+        <div class="ch-desc">${c.desc}</div>
+        <div class="ch-prog">
+          <div class="ch-track"><div class="ch-fill" style="width:${c.pct}%"></div></div>
+          <div class="ch-pct">${c.pct}% complete</div>
+        </div>
+      </div>
+      <div class="ch-pts">+${c.pts}pts</div>
+    </div>`).join('');
+}
+
+/* ===================== AI COACH ===================== */
+const AI_RESPONSES = {
+  'Why does my posture worsen after 3pm?': `Great question — and your data confirms it. Two main reasons:<br><br><strong>1. Cognitive fatigue</strong> — by mid-afternoon your brain is busy and no longer actively correcting posture subconsciously.<br><br><strong>2. Core muscle fatigue</strong> — your stabilizing muscles tire over a workday, causing passive slumping.<br><br>Solution: schedule a 5-minute movement break at 2:45 PM and do one set of wall angels before returning to your desk.`,
+  'Create a 5-minute morning posture routine': `Here's your personalized morning routine targeting your top 3 issues:<br><br>⏱ <strong>1 min</strong> — Chin tucks × 10 (forward head reset)<br>⏱ <strong>1 min</strong> — Wall angels × 10 (shoulder opener)<br>⏱ <strong>1 min</strong> — Thoracic extension over chair<br>⏱ <strong>1 min</strong> — Neck rotations, 8 each side<br>⏱ <strong>1 min</strong> — Cat-cow × 15 (full spine warm-up)<br><br>Do this before opening your laptop. Exactly 5 minutes, targets all 3 of your most common issues.`,
+  'How do I set up my desk ergonomically?': `Based on your session data, here's your ideal setup:<br><br>🖥 <strong>Monitor</strong> — top of screen at eye level, 50–70cm away. Your neck angle data shows ~18° downward pitch — screen is likely 4–5cm too low.<br><br>⌨️ <strong>Keyboard</strong> — elbows at 90°, shoulders relaxed. Rounded shoulder frequency suggests arms may be too high.<br><br>💺 <strong>Chair</strong> — hips slightly higher than knees, lumbar support touching lower back, feet flat on floor.<br><br>📏 <strong>Desk height</strong> — approximately 70–72cm for your height.`,
+  'What is my consistency score?': `Your consistency score this week is <strong>81/100</strong> — excellent!<br><br>✅ Days monitored: 5/5 (100%)<br>✅ Avg session length: 2.8h (target: 2h+)<br>⚠️ Good posture time: 68% (target: 75%)<br>✅ Break compliance: 80%<br><br>Your main opportunity is improving good posture time from 68% → 75%. A proactive check at 10 AM and 3 PM is the easiest way to get there.`,
+  'What exercises should I do for forward head posture?': `For forward head posture, your top three exercises are:<br><br><strong>1. Chin Tucks</strong> — 3 sets of 10, twice a day. Pull chin straight back. This is the single most effective exercise for your issue.<br><br><strong>2. Neck retraction stretch</strong> — 3 × 8, hold 5 sec. Complements the chin tuck with a gentle stretch.<br><br><strong>3. Thoracic extensions</strong> — 2 × 10 over a chair backrest. Forward head is often caused by a stiff thoracic spine.<br><br>Do all three consistently for 2 weeks and your detection data will show improvement.`,
+};
+
+const CHIPS = [
+  'Why does my posture worsen after 3pm?',
+  'Create a 5-minute morning posture routine',
+  'How do I set up my desk ergonomically?',
+  'What is my consistency score?',
+  'What exercises should I do for forward head posture?',
+];
+
+let coachInit = false;
+function initCoach() {
+  if (coachInit) return;
+  coachInit = true;
+  addAIMsg("Hey! I've reviewed your last 7 sessions. Your posture score improved from 66 to 74 — a solid 12% gain. 🎉");
+  addAIMsg("Your main challenge is <strong>forward head posture</strong> (43% of corrections this week). This is extremely common for developers. Ask me anything about your posture data.");
+
+  const chipsEl = document.getElementById('chat-chips');
+  chipsEl.innerHTML = CHIPS.map(c => `<div class="chip" onclick="sendChat('${c.replace(/'/g,"\\'")}');this.classList.add('hidden')">${c}</div>`).join('');
+}
+
+function addAIMsg(text) {
+  const msgs = document.getElementById('chat-msgs');
+  const d = document.createElement('div');
+  d.className = 'msg msg-ai';
+  d.innerHTML = text + '<div class="msg-time">PostureAI · just now</div>';
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addUserMsg(text) {
+  const msgs = document.getElementById('chat-msgs');
+  const d = document.createElement('div');
+  d.className = 'msg msg-user';
+  d.innerHTML = text + '<div class="msg-time">You · just now</div>';
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addTyping() {
+  const msgs = document.getElementById('chat-msgs');
+  const d = document.createElement('div');
+  d.id = 'typing-indicator';
+  d.className = 'msg msg-ai msg-typing';
+  d.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function sendChat(msg) {
+  if (!msg || !msg.trim()) return;
+  document.getElementById('chat-input').value = '';
+  addUserMsg(msg);
+  addTyping();
+  setTimeout(() => {
+    const t = document.getElementById('typing-indicator');
+    if (t) t.remove();
+    const resp = AI_RESPONSES[msg] || `That's a great question. Based on your posture data, I'd recommend focusing on consistency first — even 2–3 monitored sessions per day of 30 minutes each gives me enough data for truly personalized insights. Your forward head posture is the #1 thing to address right now. Would you like a specific exercise plan?`;
+    addAIMsg(resp);
+  }, 1200 + Math.random() * 800);
+}
+
+/* ===================== HISTORY ===================== */
+let historyBuilt = false;
+function buildHistory() {
+  if (historyBuilt) return;
+  historyBuilt = true;
+
+  // Build heatmap
+  const root = document.getElementById('heatmap-root');
+  const weeks = 16;
+  const colors = ['rgba(79,156,249,0.06)','rgba(79,156,249,0.2)','rgba(79,156,249,0.42)','rgba(79,156,249,0.65)','#4f9cf9'];
+  const months = ['Mar','Apr','May','Jun'];
+  const monthsEl = document.createElement('div');
+  monthsEl.className = 'hm-months';
+  monthsEl.style.paddingLeft = '26px';
+  months.forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'hm-month-lbl';
+    el.style.cssText = 'width:52px;text-align:center';
+    el.textContent = m;
+    monthsEl.appendChild(el);
+  });
+  root.appendChild(monthsEl);
+  const row = document.createElement('div');
+  row.className = 'hm-grid-row';
+  const dayLabels = document.createElement('div');
+  dayLabels.className = 'hm-day-labels';
+  ['','Mon','','Wed','','Fri',''].forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'hm-day-lbl';
+    el.textContent = d;
+    dayLabels.appendChild(el);
+  });
+  row.appendChild(dayLabels);
+  const weeksEl = document.createElement('div');
+  weeksEl.className = 'hm-weeks';
+  for (let w = 0; w < weeks; w++) {
+    const wk = document.createElement('div');
+    wk.className = 'hm-week';
+    for (let d = 0; d < 7; d++) {
+      const cell = document.createElement('div');
+      cell.className = 'hm-cell';
+      const v = Math.random() < 0.28 ? 0 : Math.floor(Math.random() * 5);
+      cell.style.background = colors[v];
+      const score = v === 0 ? 'No session' : 'Score ~' + (56 + v * 8);
+      cell.title = score;
+      wk.appendChild(cell);
+    }
+    weeksEl.appendChild(wk);
+  }
+  row.appendChild(weeksEl);
+  root.appendChild(row);
+
+  // Sessions table
+  const savedSessions = JSON.parse(localStorage.getItem('pai_sessions') || '[]');
+  const mockSessions = [
+    {date:'Jun 9, 2026',dur:9240,score:82,goodPct:78,corrections:8,trend:'↑'},
+    {date:'Jun 8, 2026',dur:11400,score:79,goodPct:74,corrections:11,trend:'↑'},
+    {date:'Jun 7, 2026',dur:6900,score:74,goodPct:70,corrections:14,trend:'→'},
+    {date:'Jun 6, 2026',dur:10080,score:71,goodPct:65,corrections:18,trend:'↓'},
+    {date:'Jun 5, 2026',dur:8400,score:75,goodPct:68,corrections:12,trend:'↑'},
+    {date:'Jun 4, 2026',dur:6000,score:68,goodPct:61,corrections:20,trend:'↓'},
+    {date:'Jun 3, 2026',dur:10920,score:72,goodPct:66,corrections:16,trend:'→'},
+    {date:'Jun 2, 2026',dur:8100,score:65,goodPct:58,corrections:23,trend:'↓'},
+  ];
+  const all = [...savedSessions.slice(0,3), ...mockSessions].slice(0,10);
+  const table = document.getElementById('sessions-table');
+  all.forEach(s => {
+    const cls = s.score >= 80 ? 'sp-good' : s.score >= 70 ? 'sp-ok' : 'sp-low';
+    const bgCls = { 'sp-good':'rgba(34,197,94,0.15)', 'sp-ok':'rgba(79,156,249,0.15)', 'sp-low':'rgba(245,158,11,0.15)' }[cls];
+    const txtCls = { 'sp-good':'var(--green)', 'sp-ok':'var(--accent)', 'sp-low':'var(--amber)' }[cls];
+    const tc = s.trend==='↑'?'color:var(--green)':s.trend==='↓'?'color:var(--red)':'color:var(--text2)';
+    const row = document.createElement('div');
+    row.className = 'table-row';
+    const dur = typeof s.dur === 'number' ? fmtTime(s.dur) : s.dur;
+    row.innerHTML = `<span style="font-weight:600">${s.date}</span><span style="text-align:center;color:var(--text2)">${dur}</span><span style="text-align:center"><span class="score-pill" style="background:${bgCls};color:${txtCls}">${s.score}</span></span><span style="text-align:center;color:var(--text2)">${s.goodPct}%</span><span style="text-align:center;color:var(--text2)">${s.corrections}</span><span style="text-align:center;font-weight:700;${tc}">${s.trend}</span>`;
+    table.appendChild(row);
+  });
+}
+
+/* ===================== SETTINGS PANES ===================== */
+function showPane(id, el) {
+  document.querySelectorAll('.settings-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.ss-item').forEach(i => i.classList.remove('active'));
+  const pane = document.getElementById('sp-' + id);
+  if (pane) pane.classList.add('active');
+  if (el) el.classList.add('active');
+}
+
+/* ===================== DATA EXPORT ===================== */
+function exportData() {
+  const data = {
+    sessions: JSON.parse(localStorage.getItem('pai_sessions') || '[]'),
+    state: JSON.parse(localStorage.getItem('pai_state') || '{}'),
+    exportedAt: new Date().toISOString(),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'postureai-data.json'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('Data exported — check your downloads.', 'good');
+}
+
+/* ===================== ONBOARDING ===================== */
+const ONBOARD_STEPS = [
+  { id:'welcome', eyebrow:'Step 1 of 5', title:'Welcome to PostureAI', sub:'Let\'s set up your profile for personalized posture coaching. This takes about 90 seconds.', type:'welcome' },
+  { id:'job', eyebrow:'Step 2 of 5 · Work context', title:'What\'s your work setup?', sub:'Helps calibrate detection for your situation.', type:'options', opts:[{e:'💻',l:'Office desk',s:'Traditional desk'},{e:'🛋',l:'Remote / couch',s:'Flexible setup'},{e:'🏢',l:'Open office',s:'Shared workspace'},{e:'🎮',l:'Gaming / creator',s:'Extended sessions'}] },
+  { id:'pain', eyebrow:'Step 3 of 5 · Health history', title:'Any pain or discomfort?', sub:'We\'ll prioritize exercises for your specific pain points.', type:'options', opts:[{e:'🦴',l:'Neck pain',s:'Front, back, or sides'},{e:'🫁',l:'Upper back',s:'Shoulders & thoracic'},{e:'💢',l:'Lower back',s:'Lumbar area'},{e:'👁',l:'Eye strain',s:'Headaches, blur'}] },
+  { id:'sensitivity', eyebrow:'Step 4 of 5 · Alert settings', title:'Set alert sensitivity', sub:'How aggressively should PostureAI alert you?', type:'sensitivity' },
+  { id:'done', eyebrow:'Setup complete ✓', title:'You\'re all set!', sub:'Your personalized profile is ready. Grant camera access when you start monitoring for real-time AI detection.', type:'done' },
+];
+let onboardStep = 0;
+const onboardSelections = {};
+
+function showOnboarding() {
+  document.getElementById('onboard-modal').classList.remove('hidden');
+  renderOnboardStep();
+}
+
+function renderOnboardStep() {
+  const s = ONBOARD_STEPS[onboardStep];
+  const box = document.getElementById('onboard-box');
+  const progHTML = ONBOARD_STEPS.map((_,i) => `<div class="mp-seg ${i<onboardStep?'done':i===onboardStep?'active':''}"></div>`).join('');
+
+  let inner = '';
+  if (s.type === 'welcome') {
+    inner = `<div style="background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--r2);padding:16px;text-align:center;margin-bottom:16px"><div style="font-size:38px;margin-bottom:8px">🧘</div><div style="font-size:13px;color:var(--text2);line-height:1.6">PostureAI uses your webcam to track body landmarks in real time. All processing is 100% local — no video ever leaves your device.</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div style="padding:10px;background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--r2);font-size:12px;color:var(--text2)"><div style="font-size:16px;margin-bottom:3px">🎯</div>Real-time at 30fps</div><div style="padding:10px;background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--r2);font-size:12px;color:var(--text2)"><div style="font-size:16px;margin-bottom:3px">🔒</div>100% on-device</div><div style="padding:10px;background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--r2);font-size:12px;color:var(--text2)"><div style="font-size:16px;margin-bottom:3px">📊</div>Personalized analytics</div><div style="padding:10px;background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--r2);font-size:12px;color:var(--text2)"><div style="font-size:16px;margin-bottom:3px">💪</div>Exercise coaching</div></div>`;
+  } else if (s.type === 'options') {
+    const sel = onboardSelections[s.id] || new Set();
+    inner = `<div class="onboard-options">${s.opts.map((o,i)=>`<div class="onboard-opt${sel.has(i)?' selected':''}" onclick="toggleOnboardOpt('${s.id}',${i},this)"><div class="onboard-opt-emoji">${o.e}</div><div class="onboard-opt-label">${o.l}</div><div class="onboard-opt-sub">${o.s}</div></div>`).join('')}</div>`;
+  } else if (s.type === 'sensitivity') {
+    inner = `<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><label style="font-size:13px;color:var(--text2)">Alert delay</label><span style="font-size:13px;font-weight:700;color:var(--text)" id="ob-ad-val">4s</span></div><input type="range" min="2" max="15" value="4" step="1" style="width:100%;accent-color:var(--accent)" oninput="document.getElementById('ob-ad-val').textContent=this.value+'s';APP.alertDelay=parseInt(this.value)"/><div style="font-size:11.5px;color:var(--text3);margin-top:5px">Seconds of bad posture before an alert fires. Lower = more alerts.</div></div><div><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><label style="font-size:13px;color:var(--text2)">Break reminder</label><span style="font-size:13px;font-weight:700;color:var(--text)" id="ob-br-val">30m</span></div><input type="range" min="15" max="90" value="30" step="15" style="width:100%;accent-color:var(--accent)" oninput="document.getElementById('ob-br-val').textContent=this.value+'m';APP.breakInterval=parseInt(this.value)*60"/><div style="font-size:11.5px;color:var(--text3);margin-top:5px">How often to suggest a break during long sessions.</div></div>`;
+  } else if (s.type === 'done') {
+    inner = `<div class="done-box"><span class="done-trophy">🏆</span><p style="font-size:13.5px;color:var(--text2);margin-bottom:18px;line-height:1.7">Your personalized posture profile is ready. PostureAI has configured detection thresholds and an exercise plan tailored to your answers.</p><button class="btn btn-primary btn-lg w-full" onclick="closeOnboarding();nav('monitor')">Start Monitoring →</button></div>`;
+  }
+
+  box.innerHTML = `<div class="modal-progress">${progHTML}</div><div class="modal-step-eyebrow">${s.eyebrow}</div><div class="modal-step-title">${s.title}</div><div class="modal-step-sub">${s.sub}</div>${inner}<div class="modal-nav">${onboardStep>0&&s.type!=='done'?'<button class="btn btn-sm" onclick="prevOnboardStep()">← Back</button>':'<div></div>'}${s.type!=='done'?`<button class="btn btn-primary btn-sm" onclick="nextOnboardStep()">${onboardStep===ONBOARD_STEPS.length-2?'Finish setup':'Continue →'}</button>`:'<div></div>'}</div>`;
+}
+
+function toggleOnboardOpt(id, i, el) {
+  if (!onboardSelections[id]) onboardSelections[id] = new Set();
+  if (onboardSelections[id].has(i)) { onboardSelections[id].delete(i); el.classList.remove('selected'); }
+  else { onboardSelections[id].add(i); el.classList.add('selected'); }
+}
+function nextOnboardStep() { if (onboardStep < ONBOARD_STEPS.length-1) { onboardStep++; renderOnboardStep(); } }
+function prevOnboardStep() { if (onboardStep > 0) { onboardStep--; renderOnboardStep(); } }
+function closeOnboarding() { document.getElementById('onboard-modal').classList.add('hidden'); localStorage.setItem('pai_onboarded','1'); }
+
+/* ===================== PWA SERVICE WORKER ===================== */
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'postureai-v1';
+    self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/']))));
+    self.addEventListener('fetch', e => e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))));
+  `;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  const swUrl = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(swUrl).catch(() => {});
+}
+
+/* ===================== INIT ===================== */
+document.addEventListener('DOMContentLoaded', () => {
+  initMediaPipe();
+
+  // Hide loading screen after delay
+  setTimeout(() => {
+    document.getElementById('loading-screen').style.opacity = '0';
+    setTimeout(() => {
+      document.getElementById('loading-screen').style.display = 'none';
+      document.getElementById('app-shell').style.display = 'flex';
+      document.getElementById('app-shell').style.flexDirection = 'column';
+      document.getElementById('app-shell').style.minHeight = '100vh';
+      // Show onboarding if first visit
+      if (!localStorage.getItem('pai_onboarded')) {
+        setTimeout(showOnboarding, 600);
+      }
+    }, 350);
+  }, 2200);
+
+  // Size canvas on resize
+  window.addEventListener('resize', () => {
+    const canvas = document.getElementById('output-canvas');
+    const wrap = document.getElementById('video-container');
+    if (canvas && wrap) {
+      canvas.width = wrap.offsetWidth;
+      canvas.height = wrap.offsetHeight;
+    }
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'm' || e.key === 'M') { nav('monitor'); }
+    if (e.key === 'Escape') { document.getElementById('mobile-nav').classList.remove('open'); closeOnboarding(); }
+  });
+
+  // Additional page init
+  buildBreakPage();
+  buildErgonomicsPage();
+  buildReportPage();
+});
+
+/* ===================== BREAK TIMER PAGE ===================== */
+const BREAK_DATA = {
+  stretch: { title:'Stretch Routine', duration:300, color:'#4f9cf9', label:'Stretch', steps:[
+    { n:'Chin Tucks', d:'Pull chin straight back — "double chin" position. Hold 5 sec.', t:'× 10 reps' },
+    { n:'Shoulder Rolls', d:'Roll shoulders backward × 10, then forward × 10.', t:'~1 min' },
+    { n:'Thoracic Extension', d:'Lean back over chair backrest, open chest to ceiling.', t:'× 8 reps' },
+    { n:'Hip Flexor Stretch', d:'Step forward into a lunge, sink hips. Hold each side.', t:'30 sec × 2' },
+  ]},
+  eyes: { title:'20-20-20 Eye Rest', duration:120, color:'#ec4899', label:'Eye Rest', steps:[
+    { n:'Look 20 feet away', d:'Find an object about 6 metres away and focus on it.', t:'Now' },
+    { n:'Focus for 20 seconds', d:'Blink naturally. Let your eyes relax completely.', t:'20 seconds' },
+    { n:'Gentle eye circles', d:'Slowly rotate eyes clockwise, then counter-clockwise.', t:'× 5 each' },
+    { n:'Palm your eyes', d:'Rub palms together, cup over closed eyes for warmth.', t:'30 seconds' },
+  ]},
+  walk: { title:'2-Minute Walk', duration:120, color:'#22c55e', label:'Walk', steps:[
+    { n:'Stand up slowly', d:'Push chair back, stand with even weight on both feet.', t:'Take your time' },
+    { n:'Walk to a window', d:'Natural light and distant focus reset alertness.', t:'~30 sec' },
+    { n:'Neck rolls while walking', d:'Gentle ear-to-shoulder rolls as you move.', t:'4 each side' },
+    { n:'Return and recalibrate', d:'Sit back down consciously — back straight, lumbar supported.', t:'30 sec' },
+  ]},
+  water: { title:'Hydration Break', duration:60, color:'#14b8a6', label:'Hydrate', steps:[
+    { n:'Drink a full glass of water', d:'Dehydration worsens fatigue and postural awareness.', t:'Now' },
+    { n:'Lateral neck stretch', d:'Ear to shoulder, hold 20 sec each side.', t:'40 sec total' },
+    { n:'Wrist rolls', d:'Rotate wrists forward × 10, backward × 10.', t:'20 sec' },
+  ]},
+  breathe: { title:'Breathing Reset', duration:240, color:'#a78bfa', label:'Breathe', steps:[
+    { n:'Box breathing — inhale', d:'Breathe in slowly through your nose for 4 counts.', t:'4 seconds' },
+    { n:'Hold at top', d:'Hold breath gently at full inhale.', t:'4 seconds' },
+    { n:'Exhale slowly', d:'Release through your mouth for 4 counts.', t:'4 seconds' },
+    { n:'Hold empty', d:'Pause before next inhale. Repeat the full cycle × 5.', t:'4 sec · × 5 cycles' },
+  ]},
+};
+
+let breakType = 'stretch';
+let breakRunning = false;
+let breakSecondsLeft = 300;
+let breakTimerInterval = null;
+
+function buildBreakPage() {
+  const page = document.getElementById('page-breaks');
+  if (!page) return;
+  page.innerHTML = `
+  <div style="padding:16px;flex:1;display:flex;flex-direction:column;align-items:center;overflow-y:auto">
+    <div style="width:100%;max-width:580px">
+      <div class="page-header" style="margin-bottom:16px">
+        <div><div class="ph-title">Break Timer</div><div class="ph-sub">Regular breaks reduce posture strain by up to 40%</div></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:20px" id="break-type-tabs">
+        ${Object.entries(BREAK_DATA).map(([k,v])=>`<button class="filter-chip${k==='stretch'?' active':''}" onclick="selectBreak('${k}',this)">${v.label}</button>`).join('')}
+      </div>
+      <div style="background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);padding:24px;text-align:center;margin-bottom:16px">
+        <div style="font-size:14px;font-weight:700;margin-bottom:16px;color:var(--text)" id="break-title">Stretch Routine</div>
+        <div style="position:relative;width:160px;height:160px;margin:0 auto 16px">
+          <svg width="160" height="160" viewBox="0 0 160 160" style="position:absolute;inset:0" aria-hidden="true">
+            <circle cx="80" cy="80" r="68" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10"/>
+            <circle id="break-ring" cx="80" cy="80" r="68" fill="none" stroke="#4f9cf9" stroke-width="10"
+              stroke-linecap="round" stroke-dasharray="427.26" stroke-dashoffset="427.26"
+              transform="rotate(-90 80 80)" style="transition:stroke-dashoffset .5s linear,stroke .3s"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+            <div style="font-size:32px;font-weight:800;line-height:1" id="break-time-display">5:00</div>
+            <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-top:3px" id="break-type-lbl">Stretch</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center">
+          <button class="btn btn-primary" id="break-start-btn" onclick="startBreakTimer()" style="padding:10px 24px;font-size:14px">▶ Start break</button>
+          <button class="btn" onclick="resetBreakTimer()">↺ Reset</button>
+        </div>
+        <div style="font-size:12px;color:var(--text3);margin-top:12px" id="break-tip-text">Regular breaks reduce eye strain and posture-related fatigue by up to 40%.</div>
+      </div>
+      <div style="background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);padding:16px">
+        <div class="panel-label" id="break-steps-title">Steps</div>
+        <div id="break-steps-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+  </div>`;
+  renderBreakSteps();
+}
+
+function selectBreak(type, btn) {
+  breakType = type;
+  clearInterval(breakTimerInterval);
+  breakRunning = false;
+  const d = BREAK_DATA[type];
+  breakSecondsLeft = d.duration;
+  document.querySelectorAll('#break-type-tabs .filter-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('break-title').textContent = d.title;
+  document.getElementById('break-type-lbl').textContent = d.label;
+  const ring = document.getElementById('break-ring');
+  ring.style.stroke = d.color;
+  ring.style.strokeDashoffset = '427.26';
+  document.getElementById('break-time-display').textContent = fmtTime(d.duration);
+  document.getElementById('break-start-btn').textContent = '▶ Start break';
+  const tips = { stretch:'Regular stretch breaks reduce musculoskeletal strain by up to 40%.', eyes:'The 20-20-20 rule reduces eye strain and refocuses distant vision.', walk:'Short walks reset cortisol and improve afternoon focus.', water:'Even mild dehydration worsens fatigue and postural awareness.', breathe:'Box breathing activates the parasympathetic system in under 3 minutes.' };
+  document.getElementById('break-tip-text').textContent = tips[type];
+  renderBreakSteps();
+}
+
+function renderBreakSteps() {
+  const d = BREAK_DATA[breakType];
+  document.getElementById('break-steps-title').textContent = d.title + ' · Steps';
+  document.getElementById('break-steps-list').innerHTML = d.steps.map((s,i) => `
+    <div style="display:flex;gap:10px;padding:11px;background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--r2);align-items:flex-start">
+      <div style="width:24px;height:24px;border-radius:50%;background:var(--accent-dim);color:var(--accent);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">${i+1}</div>
+      <div style="flex:1">
+        <div style="font-size:13.5px;font-weight:600;margin-bottom:2px">${s.n}</div>
+        <div style="font-size:12px;color:var(--text2)">${s.d}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:3px">${s.t}</div>
+      </div>
+    </div>`).join('');
+}
+
+function startBreakTimer() {
+  const btn = document.getElementById('break-start-btn');
+  if (breakRunning) {
+    clearInterval(breakTimerInterval);
+    breakRunning = false;
+    btn.textContent = '▶ Resume';
+    return;
+  }
+  breakRunning = true;
+  btn.textContent = '⏸ Pause';
+  const total = BREAK_DATA[breakType].duration;
+  breakTimerInterval = setInterval(() => {
+    if (breakSecondsLeft <= 0) {
+      clearInterval(breakTimerInterval);
+      breakRunning = false;
+      btn.textContent = '✓ Done!';
+      document.getElementById('break-time-display').textContent = 'Done!';
+      document.getElementById('break-ring').style.strokeDashoffset = '0';
+      showToast('Break complete! Great job taking care of yourself.', 'good', 4000);
+      return;
+    }
+    breakSecondsLeft--;
+    document.getElementById('break-time-display').textContent = fmtTime(breakSecondsLeft);
+    const pct = 1 - (breakSecondsLeft / total);
+    document.getElementById('break-ring').style.strokeDashoffset = String(427.26 - 427.26 * pct);
+  }, 1000);
+}
+
+function resetBreakTimer() {
+  clearInterval(breakTimerInterval);
+  breakRunning = false;
+  breakSecondsLeft = BREAK_DATA[breakType].duration;
+  document.getElementById('break-time-display').textContent = fmtTime(breakSecondsLeft);
+  document.getElementById('break-ring').style.strokeDashoffset = '427.26';
+  document.getElementById('break-start-btn').textContent = '▶ Start break';
+}
+
+/* ===================== ERGONOMICS PAGE ===================== */
+function buildErgonomicsPage() {
+  const page = document.getElementById('page-ergo');
+  if (!page) return;
+  page.innerHTML = `
+  <div style="padding:16px;flex:1;overflow-y:auto">
+    <div class="page-header" style="margin-bottom:16px">
+      <div><div class="ph-title">Workspace Ergonomics</div><div class="ph-sub">AI-generated from your posture session data</div></div>
+      <div class="ph-actions"><button class="btn btn-sm" onclick="showToast('Ergonomics report generated!','good')">⬇ Download PDF</button></div>
+    </div>
+    <div style="display:grid;grid-template-columns:240px 1fr;gap:16px;margin-bottom:16px" class="ergo-main-grid">
+      <!-- Body stress map -->
+      <div class="card" style="display:flex;flex-direction:column;align-items:center;padding:18px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px;align-self:flex-start">Body stress map</div>
+        <canvas id="stress-canvas" width="200" height="290" style="max-width:100%"></canvas>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;justify-content:center">
+          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3)"><div style="width:10px;height:10px;border-radius:50%;background:rgba(239,68,68,0.8)"></div>High stress</div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3)"><div style="width:10px;height:10px;border-radius:50%;background:rgba(245,158,11,0.7)"></div>Moderate</div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3)"><div style="width:10px;height:10px;border-radius:50%;background:rgba(34,197,94,0.6)"></div>Low stress</div>
+        </div>
+        <div style="margin-top:12px;font-size:11.5px;color:var(--text2);text-align:center;line-height:1.6">Based on 14.2h of session data. Red zones indicate chronic tension patterns.</div>
+        <div style="margin-top:10px;padding:10px;background:var(--accent-dim);border:0.5px solid rgba(79,156,249,0.25);border-radius:var(--r2);width:100%;text-align:center">
+          <div style="font-size:22px;font-weight:800;color:var(--accent)">58</div>
+          <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em">Ergonomic score</div>
+        </div>
+      </div>
+      <!-- Checks -->
+      <div style="display:flex;flex-direction:column;gap:10px">
+        ${buildErgoSection('🖥 Monitor setup','Needs work','warn',[
+          {s:'bad',t:'Screen height too low',d:'Neck data shows avg 18° downward pitch. Top of screen should align with eye level.',f:'Raise monitor 4–5 cm using a stand or books'},
+          {s:'ok',t:'Screen distance OK',d:'Estimated 58–65 cm — within the recommended 50–70 cm range.'},
+          {s:'warn',t:'Screen angle borderline',d:'Slight downward tilt detected. Tilting back 5–10° may reduce neck strain.',f:'Adjust monitor tilt or stand angle'},
+        ])}
+        ${buildErgoSection('💺 Chair & seating','2 issues','warn',[
+          {s:'bad',t:'Lumbar support missing',d:'Slouching frequency (28%) strongly suggests no lower-back support.',f:'Add a lumbar cushion or adjust chair lumbar dial'},
+          {s:'warn',t:'Hip-knee angle unclear',d:'Cannot fully assess from neck-up camera. Ensure hips are at 90–100° and feet flat on floor.'},
+          {s:'ok',t:'Sitting symmetry mostly good',d:'Left-right lean is only 11% — well within acceptable range.'},
+        ])}
+        ${buildErgoSection('⌨️ Keyboard & mouse','Action needed','bad',[
+          {s:'bad',t:'Rounded shoulders suggest arms too high',d:'Rounded shoulders (18%) indicate keyboard may be elevated, causing shoulder elevation.',f:'Lower desk or raise chair so elbows rest at 90° naturally'},
+          {s:'ok',t:'No significant mouse-arm lean',d:'Lateral lean right (7%) is within normal range for mouse use.'},
+        ])}
+        ${buildErgoSection('💡 Lighting','Good','ok',[
+          {s:'ok',t:'Lighting adequate for detection',d:'Camera confidence averaged 94% — good ambient lighting throughout sessions.'},
+          {s:'ok',t:'No detected glare interference',d:'No detection drop-offs that would indicate screen glare issues.'},
+        ])}
+        <div style="background:var(--accent-dim);border:0.5px solid rgba(79,156,249,0.25);border-radius:var(--r2);padding:12px;font-size:13px;color:var(--text2);line-height:1.65">
+          <strong style="color:var(--accent)">Priority:</strong> Address monitor height and lumbar support first — these two changes will have the largest impact on your posture score and neck pain.
+        </div>
+      </div>
+    </div>
+  </div>
+  <style>@media(max-width:700px){.ergo-main-grid{grid-template-columns:1fr!important}}</style>`;
+  setTimeout(drawStressMap, 100);
+}
+
+function buildErgoSection(title, status, statusType, checks) {
+  const statusColor = statusType === 'ok' ? 'var(--green)' : statusType === 'warn' ? 'var(--amber)' : 'var(--red)';
+  const statusBg = statusType === 'ok' ? 'var(--green-dim)' : statusType === 'warn' ? 'var(--amber-dim)' : 'var(--red-dim)';
+  return `<div style="background:var(--card);border:0.5px solid var(--border);border-radius:var(--r);overflow:hidden">
+    <div style="padding:11px 14px;background:var(--card2);border-bottom:0.5px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+      <div style="font-size:13px;font-weight:700">${title}</div>
+      <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${statusBg};color:${statusColor}">${status}</span>
+    </div>
+    <div style="padding:10px 14px">
+      ${checks.map(c => {
+        const ico = c.s === 'ok' ? {bg:'var(--green-dim)',col:'var(--green)',sym:'✓'} : c.s === 'warn' ? {bg:'var(--amber-dim)',col:'var(--amber)',sym:'!'} : {bg:'var(--red-dim)',col:'var(--red)',sym:'✗'};
+        return `<div style="display:flex;gap:10px;padding:8px 0;border-bottom:0.5px solid var(--border)">
+          <div style="width:18px;height:18px;border-radius:4px;background:${ico.bg};color:${ico.col};font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">${ico.sym}</div>
+          <div><div style="font-size:13px;font-weight:500;margin-bottom:2px">${c.t}</div><div style="font-size:11.5px;color:var(--text3);line-height:1.5">${c.d}</div>${c.f?`<div style="font-size:11.5px;color:var(--accent);margin-top:3px">→ ${c.f}</div>`:''}</div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+function drawStressMap() {
+  const canvas = document.getElementById('stress-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = 200, H = 290;
+  ctx.clearRect(0, 0, W, H);
+  const skin = 'rgba(170,148,128,0.9)';
+  const bone = 'rgba(255,255,255,0.2)';
+  function zone(x,y,r,color,a){ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color.replace('1)',a+')');ctx.fill(); }
+  function ellip(x,y,rx,ry,col){ ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=bone;ctx.lineWidth=1;ctx.stroke(); }
+  function rect(x,y,w,h,col){ ctx.fillStyle=col;ctx.strokeStyle=bone;ctx.lineWidth=1;ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h); }
+  // Stress halos
+  zone(100,62,36,'rgba(239,68,68,1)',0.22);
+  zone(100,100,40,'rgba(245,158,11,1)',0.18);
+  zone(100,175,28,'rgba(34,197,94,1)',0.14);
+  zone(100,195,22,'rgba(245,158,11,1)',0.2);
+  // Head
+  ellip(100,60,20,24,skin);
+  // Neck
+  ctx.fillStyle=skin;ctx.strokeStyle=bone;ctx.lineWidth=1;ctx.fillRect(92,82,16,20);ctx.strokeRect(92,82,16,20);
+  // Torso
+  ctx.beginPath();ctx.moveTo(65,102);ctx.lineTo(135,102);ctx.lineTo(140,195);ctx.lineTo(60,195);ctx.closePath();ctx.fillStyle=skin;ctx.fill();ctx.strokeStyle=bone;ctx.lineWidth=1;ctx.stroke();
+  // Left arm
+  ctx.beginPath();ctx.moveTo(65,102);ctx.lineTo(44,130);ctx.lineTo(38,185);ctx.lineTo(48,187);ctx.lineTo(56,138);ctx.lineTo(75,110);ctx.closePath();ctx.fillStyle=skin;ctx.fill();ctx.strokeStyle=bone;ctx.lineWidth=1;ctx.stroke();
+  // Right arm
+  ctx.beginPath();ctx.moveTo(135,102);ctx.lineTo(156,130);ctx.lineTo(162,185);ctx.lineTo(152,187);ctx.lineTo(144,138);ctx.lineTo(125,110);ctx.closePath();ctx.fillStyle=skin;ctx.fill();ctx.strokeStyle=bone;ctx.lineWidth=1;ctx.stroke();
+  // Lower body
+  ctx.beginPath();ctx.moveTo(60,195);ctx.lineTo(140,195);ctx.lineTo(138,245);ctx.lineTo(108,245);ctx.lineTo(102,275);ctx.lineTo(98,275);ctx.lineTo(92,245);ctx.lineTo(62,245);ctx.closePath();ctx.fillStyle=skin;ctx.fill();ctx.strokeStyle=bone;ctx.lineWidth=1;ctx.stroke();
+  // Spine dashed
+  ctx.beginPath();ctx.moveTo(100,84);ctx.lineTo(100,195);ctx.strokeStyle='rgba(255,255,255,0.18)';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);
+  // Shoulder line
+  ctx.beginPath();ctx.moveTo(65,114);ctx.lineTo(135,114);ctx.strokeStyle='rgba(255,255,255,0.12)';ctx.lineWidth=1;ctx.stroke();
+  // Stress hotspots
+  zone(100,60,13,'rgba(239,68,68,1)',0.75);
+  zone(100,95,10,'rgba(239,68,68,1)',0.65);
+  zone(68,116,11,'rgba(245,158,11,1)',0.7);
+  zone(132,116,11,'rgba(245,158,11,1)',0.7);
+  zone(100,158,12,'rgba(34,197,94,1)',0.45);
+  zone(100,192,11,'rgba(245,158,11,1)',0.5);
+  // Labels
+  ctx.font='bold 8.5px Inter,system-ui,sans-serif';
+  ctx.fillStyle='rgba(239,68,68,0.9)';ctx.fillText('HIGH',122,60);
+  ctx.fillStyle='rgba(245,158,11,0.9)';ctx.fillText('MOD',146,120);
+  ctx.fillStyle='rgba(34,197,94,0.8)';ctx.fillText('LOW',120,160);
+}
+
+/* ===================== REPORT PAGE ===================== */
+function buildReportPage() {
+  const page = document.getElementById('page-report');
+  if (!page) return;
+  page.innerHTML = `
+  <div style="padding:16px;flex:1;overflow-y:auto;max-width:900px;margin:0 auto;width:100%">
+    <div class="page-header" style="margin-bottom:16px">
+      <div><div class="ph-title">Posture Health Report</div><div class="ph-sub">Week of June 2–8, 2026 · Alex Kim</div></div>
+      <div class="ph-actions">
+        <button class="btn btn-sm" onclick="toggleReportPreview()">👁 Preview</button>
+        <button class="btn btn-primary btn-sm" onclick="downloadPdfReport()">⬇ Download PDF</button>
+        <button class="btn btn-sm" onclick="showToast('Email sent to alex.kim@example.com','good')">✉ Email</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px">
+      ${[['74','Avg score','↑ 8 pts','up','var(--accent)'],['14.2h','Monitored','↑ 2.1h','up','var(--green)'],['68%','Good posture','↑ 12%','up','#a78bfa'],['47','Corrections','↓ 14','down','var(--amber)'],['5','Day streak','↑ 5','up','var(--green)'],['81','Consistency','↑ 9 pts','up','var(--accent)']].map(([v,l,t,dir,c])=>`
+      <div class="card" style="text-align:center">
+        <div style="font-size:24px;font-weight:800;color:${c};line-height:1">${v}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px;text-transform:uppercase;letter-spacing:.04em">${l}</div>
+        <div style="font-size:11px;font-weight:600;margin-top:5px;color:${dir==='up'?'var(--green)':'var(--red)'}">${dir==='up'?'↑':'↓'} ${t}</div>
+      </div>`).join('')}
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:7px"><span style="width:20px;height:20px;border-radius:5px;background:var(--red-dim);color:var(--red);font-size:10px;display:flex;align-items:center;justify-content:center">⚠</span>Issue breakdown this week</div>
+      ${[['Forward head','43%',0.43,'var(--amber)'],['Slouching','28%',0.28,'var(--red)'],['Rounded shoulders','18%',0.18,'#a78bfa'],['Leaning right','7%',0.07,'var(--accent)'],['Leaning left','4%',0.04,'var(--teal)']].map(([l,p,w,c])=>`
+      <div style="display:flex;align-items:center;gap:10px;padding:6px 0">
+        <div style="font-size:12.5px;color:var(--text2);min-width:140px">${l}</div>
+        <div style="flex:1;height:6px;background:var(--bg4);border-radius:3px"><div style="width:${w*100}%;height:100%;border-radius:3px;background:${c}"></div></div>
+        <div style="font-size:12.5px;font-weight:700;color:var(--text);min-width:32px;text-align:right">${p}</div>
+      </div>`).join('')}
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:7px"><span style="width:20px;height:20px;border-radius:5px;background:var(--accent-dim);color:var(--accent);font-size:10px;display:flex;align-items:center;justify-content:center">📅</span>Daily breakdown</div>
+      ${[['Mon Jun 2','2h 15m',62,14],['Tue Jun 3','3h 02m',68,16],['Wed Jun 4','2h 48m',71,18],['Thu Jun 5','2h 20m',75,12],['Fri Jun 6','3h 10m',79,11],['Sat Jun 7','1h 55m',74,14],['Sun Jun 8','2h 34m',82,8]].map(([d,t,s,c])=>{
+        const col = s>=80?'var(--green)':s>=70?'var(--accent)':'var(--amber)';
+        const bg = s>=80?'var(--green-dim)':s>=70?'var(--accent-dim)':'var(--amber-dim)';
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:0.5px solid var(--border)"><span style="font-size:13px;color:var(--text2)">${d}</span><span style="font-size:12px;color:var(--text3)">${t}</span><span style="padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;background:${bg};color:${col}">${s}</span><span style="font-size:12px;color:var(--text3)">${c} corrections</span></div>`;
+      }).join('')}
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:7px"><span style="width:20px;height:20px;border-radius:5px;background:var(--green-dim);color:var(--green);font-size:10px;display:flex;align-items:center;justify-content:center">💡</span>AI recommendations for next week</div>
+      ${[['Daily chin tuck protocol','3 sets × 10 reps every morning before starting work. Addresses your #1 issue (forward head, 43% of corrections) most directly.'],['2:45 PM movement break','Your data shows consistent posture degradation between 3–5 PM. A proactive 5-minute walk at 2:45 PM breaks this pattern before it starts.'],['Raise monitor height','Your neck angle data suggests screen is 3–5 cm too low. Raising it reduces forward neck pitch by ~40%.'],['Target: 75% good posture time','You\'re at 68% — achievable next week by adding the 2:45 PM break alone.']].map(([t,d],i)=>`
+      <div style="display:flex;gap:10px;padding:9px 0;border-bottom:0.5px solid var(--border)">
+        <div style="width:20px;height:20px;border-radius:50%;background:var(--accent-dim);color:var(--accent);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px">${i+1}</div>
+        <div><div style="font-size:13px;font-weight:600;margin-bottom:3px">${t}</div><div style="font-size:12.5px;color:var(--text2);line-height:1.55">${d}</div></div>
+      </div>`).join('')}
+    </div>
+
+    <div id="report-preview" style="display:none;margin-bottom:14px">
+      <div style="background:#1c2333;border:0.5px solid var(--border2);border-radius:var(--r);overflow:hidden">
+        <div style="background:#2a3548;padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:0.5px solid var(--border)">
+          <span style="font-size:16px">📄</span>
+          <span style="font-size:13px;font-weight:600">PostureAI · Weekly Health Report · Week of Jun 2–8, 2026</span>
+          <span style="margin-left:auto;font-size:11px;color:var(--text3)">2 pages · PDF</span>
+        </div>
+        <div style="padding:16px;font-size:12px;color:var(--text2);line-height:1.75">
+          <div style="margin-bottom:12px"><div style="font-size:10.5px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px">Executive Summary</div>Alex Kim maintained a 5-day monitoring streak with a weekly average posture score of 74/100, an 8-point improvement over the previous week. Total monitored time: 14.2 hours. Good posture time reached 68% (up from 56%). 47 posture corrections were logged, a decrease of 14.</div>
+          <div><div style="font-size:10.5px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px">Issue Frequency</div>
+          <table style="width:100%;border-collapse:collapse;font-size:11px">
+            <tr style="background:var(--bg4)"><th style="padding:4px 8px;border:0.5px solid var(--border);text-align:left;color:var(--text3);font-weight:700;text-transform:uppercase;font-size:10px">Issue</th><th style="padding:4px 8px;border:0.5px solid var(--border);text-align:left;color:var(--text3);font-weight:700;text-transform:uppercase;font-size:10px">Freq.</th><th style="padding:4px 8px;border:0.5px solid var(--border);text-align:left;color:var(--text3);font-weight:700;text-transform:uppercase;font-size:10px">vs Last Week</th><th style="padding:4px 8px;border:0.5px solid var(--border);text-align:left;color:var(--text3);font-weight:700;text-transform:uppercase;font-size:10px">Fix</th></tr>
+            <tr><td style="padding:4px 8px;border:0.5px solid var(--border)">Forward head</td><td style="padding:4px 8px;border:0.5px solid var(--border)">43%</td><td style="padding:4px 8px;border:0.5px solid var(--border);color:var(--green)">↓ 6%</td><td style="padding:4px 8px;border:0.5px solid var(--border)">Chin tucks × 10</td></tr>
+            <tr><td style="padding:4px 8px;border:0.5px solid var(--border)">Slouching</td><td style="padding:4px 8px;border:0.5px solid var(--border)">28%</td><td style="padding:4px 8px;border:0.5px solid var(--border);color:var(--green)">↓ 3%</td><td style="padding:4px 8px;border:0.5px solid var(--border)">Thoracic extension</td></tr>
+            <tr><td style="padding:4px 8px;border:0.5px solid var(--border)">Rounded shoulders</td><td style="padding:4px 8px;border:0.5px solid var(--border)">18%</td><td style="padding:4px 8px;border:0.5px solid var(--border);color:var(--text3)">→ 0%</td><td style="padding:4px 8px;border:0.5px solid var(--border)">Wall angels × 12</td></tr>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleReportPreview() {
+  const p = document.getElementById('report-preview');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+}
+
+function downloadPdfReport() {
+  showToast('Generating PDF…', 'info', 2000);
+  setTimeout(() => {
+    // Create a simple text-based "PDF" content blob for demo
+    const content = `POSTUREAI WEEKLY HEALTH REPORT\nWeek of June 2–8, 2026\nUser: Alex Kim\n\nSUMMARY\nAvg posture score: 74/100 (+8 pts)\nTotal monitoring: 14.2 hours\nGood posture time: 68% (+12%)\nCorrections: 47 (-14)\nConsistency score: 81/100\n\nTOP ISSUES\n1. Forward head — 43%\n2. Slouching — 28%\n3. Rounded shoulders — 18%\n\nRECOMMENDATIONS\n1. Chin tucks 3×10 daily\n2. 2:45 PM movement break\n3. Raise monitor 4–5 cm\n4. Target 75% good posture time next week\n\nGenerated by PostureAI · ${new Date().toLocaleDateString()}`;
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'PostureAI-Report-Jun2-8-2026.txt'; a.click();
+    URL.revokeObjectURL(url);
+    showToast('Report downloaded!', 'good');
+  }, 1800);
+}
+
+/* ===================== EXTRA NAV ITEMS (breaks, ergo, report) ===================== */
+// Add extra pages to the DOM dynamically
+(function injectExtraPages() {
+  const shell = document.getElementById('app-shell');
+
+  const breakPage = document.createElement('main');
+  breakPage.className = 'page'; breakPage.id = 'page-breaks'; breakPage.setAttribute('role','main');
+  shell.appendChild(breakPage);
+
+  const ergoPage = document.createElement('main');
+  ergoPage.className = 'page'; ergoPage.id = 'page-ergo'; ergoPage.setAttribute('role','main');
+  shell.appendChild(ergoPage);
+
+  const reportPage = document.createElement('main');
+  reportPage.className = 'page'; reportPage.id = 'page-report'; reportPage.setAttribute('role','main');
+  shell.appendChild(reportPage);
+
+  // Inject buttons into the desktop nav
+  const navCenter = document.querySelector('.nav-center');
+  if (navCenter) {
+    const extras = [['breaks','Breaks'],['ergo','Ergonomics'],['report','Report']];
+    extras.forEach(([p,l]) => {
+      const b = document.createElement('button');
+      b.className = 'nav-btn'; b.dataset.page = p; b.textContent = l;
+      b.onclick = () => nav(p);
+      navCenter.appendChild(b);
+    });
+  }
+  // Inject into mobile nav
+  const mobileNav = document.getElementById('mobile-nav');
+  if (mobileNav) {
+    const extras = [['breaks','Breaks'],['ergo','Ergonomics'],['report','Report']];
+    extras.forEach(([p,l]) => {
+      const b = document.createElement('button');
+      b.className = 'nav-btn'; b.textContent = l;
+      b.onclick = () => { nav(p); document.getElementById('mobile-nav').classList.remove('open'); };
+      mobileNav.appendChild(b);
+    });
+  }
+})();
+
+// Extend nav() to handle new pages
+const _nav = nav;
+window.nav = function(page) {
+  _nav(page);
+  if (page === 'breaks') buildBreakPage();
+  if (page === 'ergo') buildErgonomicsPage();
+  if (page === 'report') buildReportPage();
+};
+
+</script>
+</body>
+</html>
