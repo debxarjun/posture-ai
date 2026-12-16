@@ -1,40 +1,23 @@
-# PostureAI — Deploy to Netlify
+# PostureAI
 
-## Deploy in 60 seconds
+PostureAI is a private workstation companion with optional browser-based pose tracking, local session trends, gentle movement prompts, and break reminders.
 
-1. Go to [netlify.com](https://netlify.com) → "Add new site" → "Deploy manually"
-2. Drag and drop this entire folder onto the Netlify dashboard
-3. Your site is live instantly — no build step required
+## Run locally
 
-## Or via Netlify CLI
-
-```bash
-npm install -g netlify-cli
-netlify deploy --dir . --prod
+```sh
+npm install
+npm run dev
 ```
 
-## What's included
+## Build
 
-- `index.html` — Complete single-file app (164KB, no build needed)
-- `_redirects` — Netlify SPA routing
-- `netlify.toml` — Headers, CSP, camera permissions
+```sh
+npm run build
+npm run preview
+```
 
-## Features
+## Camera and data
 
-- Real-time AI posture detection via MediaPipe Pose (runs in-browser, no server needed)
-- Automatic fallback to demo simulation if camera is unavailable
-- All video processing is 100% on-device — no data leaves the browser
-- 11 pages: Home, Monitor, Dashboard, Exercises, Goals, AI Coach, History, Settings, Breaks, Ergonomics, Report
-- PWA-ready with service worker
-- localStorage session persistence
-- Chart.js analytics
-- Fully responsive (mobile + desktop)
+Camera access starts only when you choose to connect it. MediaPipe Pose and its model assets are loaded from a pinned public CDN; video frames are processed in the browser and are not uploaded. PostureAI stores an optional numeric alignment reference, session aggregates, settings, and exercise completions in this browser's local storage. It does not store video or pose frames. You can export or clear this data in Settings.
 
-## Camera permissions
-
-The app requests webcam access when you click "Start Monitoring".
-All processing is done locally via MediaPipe WASM — no video is ever uploaded.
-
-## Browser support
-
-Chrome 90+, Edge 90+, Firefox 88+, Safari 15+
+The score is a rough geometric comparison with your own comfortable reference, not a medical assessment. A front-facing camera cannot reliably assess forward/backward posture, diagnose a condition, or replace professional advice. Pose estimates vary with framing, lighting, and movement. Gentle movement prompts are optional; stop if anything causes pain.
